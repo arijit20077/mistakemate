@@ -1,0 +1,3 @@
+geniffy
+streamlit
+python-dotenv
