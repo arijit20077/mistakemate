@@ -22,8 +22,10 @@ their teacher who wants to see the common mistakes across a batch.
 4. **Retires the mistake once it's mastered.** After 2 correct answers in a row, the memory is
    corrected to "MASTERED", so the mistake stops coming back (the earlier note stays in Geniffy's
    history).
-5. **Teacher view.** A shared batch memory shows which mistakes are most common and who made them.
-6. **Bengali and English**, switchable at any time.
+5. **My progress page.** Shows each mistake as "still practising" or "mastered", when it was first
+   seen, and the full memory timeline from Geniffy — including the old notes that `correct()` replaced.
+6. **Teacher view.** A shared batch memory shows which mistakes are most common and who made them.
+7. **Bengali and English**, switchable at any time.
 
 **Memory ON vs OFF:** a toggle in the sidebar turns Geniffy off. With memory off, the tutor knows
 nothing about past sessions and can't target the student's mistakes — the key moment fails.
@@ -33,13 +35,14 @@ All Geniffy code is in [`app.py`](app.py).
 
 | What | Geniffy call | Where in the code |
 |---|---|---|
-| Connect with the API key from `.env` | `Geniffy()` | [`get_client()`](app.py#L207-L209) |
-| One private memory space per student | `client.space("student_<name>")` | [`space_id_for()`](app.py#L212-L214), [`start_session()`](app.py#L379) |
-| Save each wrong answer **with the misconception behind it** and the date | `memories.add(text, labels=...)` | [`save_memory()`](app.py#L217-L224), called from [`handle_answer()`](app.py#L426-L432) |
-| Recap of the student's past at the start of every session | `briefing(cue=...)` | [`start_session()`](app.py#L381) |
-| Find which mistakes are still open, to plan the session | `search(...)` | [`misconception_memories()`](app.py#L240-L250), [`open_misconceptions()`](app.py#L253-L261) |
-| Retire a mastered mistake, keeping the earlier note in history | `memories.correct(id, new_text)` | [`retire_misconception()`](app.py#L264-L283) |
-| Shared batch space for the teacher | `client.space("batch_aot_2026")` + `ask(...)` + `search(...)` | [teacher view](app.py#L461-L483) |
+| Connect with the API key from `.env` | `Geniffy()` | [`get_client()`](app.py#L227-L229) |
+| One private memory space per student | `client.space("student_<name>")` | [`space_id_for()`](app.py#L232-L234), [`start_session()`](app.py#L415) |
+| Save each wrong answer **with the misconception behind it** and the date | `memories.add(text, labels=...)` | [`save_memory()`](app.py#L237-L244), called from [`handle_answer()`](app.py#L462-L468) |
+| Recap of the student's past at the start of every session | `briefing(cue=...)` | [`start_session()`](app.py#L417) |
+| Find which mistakes are still open, to plan the session | `search(...)` | [`misconception_memories()`](app.py#L260-L270), [`open_misconceptions()`](app.py#L273-L281) |
+| Retire a mastered mistake, keeping the earlier note in history | `memories.correct(id, new_text)` | [`retire_misconception()`](app.py#L284-L302) |
+| Shared batch space for the teacher | `client.space("batch_aot_2026")` + `ask(...)` + `search(...)` | [teacher view](app.py#L520-L543) |
+| "My progress" page: full mistake timeline, including replaced (corrected) memories | `search(...)` | [`student_progress()`](app.py#L304-L318), [progress view](app.py#L545-L602) |
 
 The tutor's decisions come from memory: the plan ("Today's plan"), the target mistake, and the topic
 of the next question are all chosen from what Geniffy returns.
@@ -51,7 +54,8 @@ of the next question are all chosen from what Geniffy returns.
    → "Last time you struggled with: 🎯 Adding/subtracting the denominators". The questions now target it.
 3. Answer 2 questions correctly → 🎈 "Mistake retired — mastered!" (`memories.correct`).
 4. Turn **memory OFF** and start again → the tutor remembers nothing.
-5. Open the **Teacher** view → common mistakes across the batch.
+5. Open **My progress** → Riya's mistake shows as "Mastered", with the old note kept in the timeline.
+6. Open the **Teacher** view → common mistakes across the batch.
 
 ## Mistakes it can spot
 | Topic | Misconception | Example |
