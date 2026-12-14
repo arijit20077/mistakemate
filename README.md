@@ -15,17 +15,20 @@ their teacher who wants to see the common mistakes across a batch.
 1. **Spots the misconception, not just the wrong answer.** It knows 5 common fraction mistakes and
    recognises each one from the answer the student types (for example, `2/5` for `1/2 + 1/3` means
    "added the denominators").
-2. **Remembers it with Geniffy.** Every misconception is saved to that student's own memory space.
-3. **Plans the next session around it.** Days later, the tutor reads the student's memory, shows
-   "Last time you struggled with…", and picks questions — even the topic — that target that exact
-   mistake.
-4. **Retires the mistake once it's mastered.** After 2 correct answers in a row, the memory is
-   corrected to "MASTERED", so the mistake stops coming back (the earlier note stays in Geniffy's
-   history).
-5. **My progress page.** Shows each mistake as "still practising" or "mastered", when it was first
-   seen, and the full memory timeline from Geniffy — including the old notes that `correct()` replaced.
-6. **Teacher view.** A shared batch memory shows which mistakes are most common and who made them.
-7. **Bengali and English**, switchable at any time.
+2. **Shows a visual, step-by-step solution.** Coloured fraction bars show the pieces being converted
+   to a common denominator and combined, with the student's wrong answer drawn next to the right one.
+3. **Remembers it with Geniffy.** Every misconception is saved to that student's own memory space
+   (a "💾 Saved to memory" pop-up shows it happening).
+4. **Plans the next session around it.** Days later, the tutor reads the student's memory, shows
+   "Last time you struggled with… 🧠 from memory", and picks questions — even the topic — that target
+   that exact mistake.
+5. **Retires the mistake once it's mastered.** After 2 correct answers in a row, the memory is
+   corrected to "MASTERED" with `correct()`, the mistake stops coming back (the earlier note stays in
+   Geniffy's history), and the student earns a badge such as 🛡️ *Denominator Defender*.
+6. **My progress page.** Shows each mistake as "still practising" or "mastered", badges earned, and
+   the full memory timeline from Geniffy — including the old notes that `correct()` replaced.
+7. **Teacher view.** A shared batch memory shows which mistakes are most common and who made them.
+8. **Bengali and English**, switchable at any time. XP points and a 🔥 streak keep practice fun.
 
 **Memory ON vs OFF:** a toggle in the sidebar turns Geniffy off. With memory off, the tutor knows
 nothing about past sessions and can't target the student's mistakes — the key moment fails.
@@ -35,14 +38,14 @@ All Geniffy code is in [`app.py`](app.py).
 
 | What | Geniffy call | Where in the code |
 |---|---|---|
-| Connect with the API key from `.env` | `Geniffy()` | [`get_client()`](app.py#L227-L229) |
-| One private memory space per student | `client.space("student_<name>")` | [`space_id_for()`](app.py#L232-L234), [`start_session()`](app.py#L415) |
-| Save each wrong answer **with the misconception behind it** and the date | `memories.add(text, labels=...)` | [`save_memory()`](app.py#L237-L244), called from [`handle_answer()`](app.py#L462-L468) |
-| Recap of the student's past at the start of every session | `briefing(cue=...)` | [`start_session()`](app.py#L417) |
-| Find which mistakes are still open, to plan the session | `search(...)` | [`misconception_memories()`](app.py#L260-L270), [`open_misconceptions()`](app.py#L273-L281) |
-| Retire a mastered mistake, keeping the earlier note in history | `memories.correct(id, new_text)` | [`retire_misconception()`](app.py#L284-L302) |
-| Shared batch space for the teacher | `client.space("batch_aot_2026")` + `ask(...)` + `search(...)` | [teacher view](app.py#L520-L543) |
-| "My progress" page: full mistake timeline, including replaced (corrected) memories | `search(...)` | [`student_progress()`](app.py#L304-L318), [progress view](app.py#L545-L602) |
+| Connect with the API key from `.env` | `Geniffy()` | [`get_client()`](app.py#L298-L300) |
+| One private memory space per student | `client.space("student_<name>")` | [`space_id_for()`](app.py#L303-L305), [`start_session()`](app.py#L564) |
+| Save each wrong answer **with the misconception behind it** and the date | `memories.add(text, labels=...)` | [`save_memory()`](app.py#L308-L315), called from [`handle_answer()`](app.py#L622-L628) |
+| Recap of the student's past at the start of every session | `briefing(cue=...)` | [`start_session()`](app.py#L566) |
+| Find which mistakes are still open, to plan the session | `search(...)` | [`misconception_memories()`](app.py#L331-L341), [`open_misconceptions()`](app.py#L344-L352) |
+| Retire a mastered mistake, keeping the earlier note in history | `memories.correct(id, new_text)` | [`retire_misconception()`](app.py#L355-L373) |
+| Shared batch space for the teacher | `client.space("batch_aot_2026")` + `ask(...)` + `search(...)` | [teacher view](app.py#L729-L761) |
+| "My progress" page: full mistake timeline, including replaced (corrected) memories, and badges | `search(...)` | [`student_progress()`](app.py#L375-L389), [progress view](app.py#L763-L825) |
 
 The tutor's decisions come from memory: the plan ("Today's plan"), the target mistake, and the topic
 of the next question are all chosen from what Geniffy returns.
@@ -91,7 +94,7 @@ python -m streamlit run app.py
 `test_geniffy.py` is a small script that checks your key works: it saves one memory and reads it back.
 
 ## Tech
-Python · Streamlit · Geniffy Python SDK · python-dotenv
+Python · Streamlit (custom theme in `.streamlit/config.toml`) · SVG fraction diagrams · Geniffy Python SDK · python-dotenv
 
 ## Data
 Only test data is used (made-up student names). Each student's memory lives in its own Geniffy space.

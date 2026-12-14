@@ -15,6 +15,7 @@ How Geniffy is used (the "memory moment"):
 Run with:   streamlit run app.py
 """
 
+import base64
 import random
 import re
 from datetime import date
@@ -118,6 +119,16 @@ MISCONCEPTIONS = {
     },
 }
 
+
+# Badges earned when a misconception is mastered: (icon, English, Bengali)
+BADGES = {
+    "add_denominators": ("🛡️", "Denominator Defender", "হর-রক্ষক"),
+    "keep_one_denominator": ("🔄", "Converter Pro", "রূপান্তর-ওস্তাদ"),
+    "no_numerator_scaling": ("⚖️", "Scale Master", "মাপের মাস্টার"),
+    "mult_cross": ("🥷", "Multiplication Ninja", "গুণের নিনজা"),
+    "mult_keep_denominator": ("🎯", "Bottom-Line Boss", "হরের বস"),
+}
+
 # ---------------------------------------------------------------------------
 # Screen text in English and Bengali
 # ---------------------------------------------------------------------------
@@ -163,6 +174,34 @@ T = {
         "col_memory": "What Geniffy remembers", "history": "History (replaced)",
         "m_right": "Right", "m_wrong": "Wrong", "m_open": "Open mistakes", "m_mastered": "Mastered",
         "loading_progress": "Reading the memory timeline...",
+        "xp": "XP", "fire": "Streak",
+        "toast_saved": "💾 Saved to {name}'s memory: {m}",
+        "toast_recalled": "🧠 Geniffy remembered {n} past mistake(s) for {name}",
+        "toast_fresh": "🧠 New student - a memory space was created for {name}",
+        "toast_mastered": "🏅 Badge earned: {b}! Memory updated with correct()",
+        "solution": "See the solution step by step",
+        "step_lcm": "**Step 1 · Common denominator:** the LCM of {b} and {d} is **{L}**.",
+        "step_convert": "**Step 2 · Convert both fractions:** {a}/{b} = **{x}/{L}** and {c}/{d} = **{y}/{L}**.",
+        "step_combine": "**Step 3 · {verb} only the numerators:** {x} {op} {y} = **{z}**, so we get **{z}/{L}**.",
+        "verb_add": "Add", "verb_sub": "Subtract",
+        "step_simplify": "**Step 4 · Simplify:** {z}/{L} = **{ans}**.",
+        "step_mul1": "**Step 1 · Top × top:** {a} × {c} = **{n}**.",
+        "step_mul2": "**Step 2 · Bottom × bottom:** {b} × {d} = **{m}**.",
+        "step_mul3": "**Step 3 · Simplify:** {n}/{m} = **{ans}**.",
+        "bar_answer": "Answer", "bar_yours": "Your answer", "bar_correct": "Correct",
+        "badges": "My badges", "no_badges": "Master a mistake to earn your first badge!",
+        "feat1_t": "Spots the misconception",
+        "feat1_d": "Not just right or wrong - it works out WHY your answer was wrong.",
+        "feat2_t": "Remembers with Geniffy",
+        "feat2_d": "Every misconception is saved to your own memory space and recalled next time.",
+        "feat3_t": "Retires mastered mistakes",
+        "feat3_d": "Get it right twice in a row and the mistake is retired - with a badge.",
+        "how": "How it works",
+        "how1": "Enter your name", "how2": "Practise fractions",
+        "how3": "Come back later", "how4": "The tutor targets your old mistakes",
+        "mem_on": "🟢 Memory ON · powered by Geniffy", "mem_off": "⚪ Memory OFF",
+        "t_logged": "Open mistakes logged", "t_mastered": "Mastered",
+        "to_work": "Mistakes to work on:", "from_memory": "🧠 from memory", "new_today": "🆕 today",
     },
     "bn": {
         "caption": "একটি ভগ্নাংশ টিউটর যে তোমার ভুলগুলো মনে রাখে - আর সেগুলো আর না করতে সাহায্য করে।",
@@ -205,6 +244,34 @@ T = {
         "col_memory": "Geniffy যা মনে রেখেছে", "history": "পুরোনো (বদলানো হয়েছে)",
         "m_right": "ঠিক", "m_wrong": "ভুল", "m_open": "চলতি ভুল", "m_mastered": "আয়ত্ত",
         "loading_progress": "মেমরির টাইমলাইন পড়া হচ্ছে...",
+        "xp": "XP", "fire": "পরপর ঠিক",
+        "toast_saved": "💾 {name}-এর মেমরিতে সেভ হলো: {m}",
+        "toast_recalled": "🧠 Geniffy {name}-এর {n}টি আগের ভুল মনে রেখেছে",
+        "toast_fresh": "🧠 নতুন ছাত্র/ছাত্রী - {name}-এর জন্য মেমরি তৈরি হলো",
+        "toast_mastered": "🏅 ব্যাজ পেয়েছ: {b}! correct() দিয়ে মেমরি আপডেট হলো",
+        "solution": "ধাপে ধাপে সমাধান দেখো",
+        "step_lcm": "**ধাপ ১ · সাধারণ হর:** {b} আর {d}-এর ল.সা.গু. হলো **{L}**।",
+        "step_convert": "**ধাপ ২ · দুটো ভগ্নাংশ রূপান্তর:** {a}/{b} = **{x}/{L}** আর {c}/{d} = **{y}/{L}**।",
+        "step_combine": "**ধাপ ৩ · শুধু লবগুলো {verb} করো:** {x} {op} {y} = **{z}**, তাই হলো **{z}/{L}**।",
+        "verb_add": "যোগ", "verb_sub": "বিয়োগ",
+        "step_simplify": "**ধাপ ৪ · সরল করো:** {z}/{L} = **{ans}**।",
+        "step_mul1": "**ধাপ ১ · লব × লব:** {a} × {c} = **{n}**।",
+        "step_mul2": "**ধাপ ২ · হর × হর:** {b} × {d} = **{m}**।",
+        "step_mul3": "**ধাপ ৩ · সরল করো:** {n}/{m} = **{ans}**।",
+        "bar_answer": "উত্তর", "bar_yours": "তোমার উত্তর", "bar_correct": "সঠিক",
+        "badges": "আমার ব্যাজ", "no_badges": "প্রথম ব্যাজ পেতে একটা ভুল আয়ত্ত করো!",
+        "feat1_t": "ভুলের কারণ ধরে",
+        "feat1_d": "শুধু ঠিক বা ভুল নয় - তোমার উত্তর কেন ভুল, তা বের করে।",
+        "feat2_t": "Geniffy দিয়ে মনে রাখে",
+        "feat2_d": "প্রতিটি ভুল তোমার নিজের মেমরিতে সেভ হয়, আর পরের বার মনে পড়ে।",
+        "feat3_t": "আয়ত্ত হলে ভুল বিদায়",
+        "feat3_d": "পরপর দু'বার ঠিক করলে ভুলটি বিদায় নেয় - সঙ্গে একটা ব্যাজ।",
+        "how": "কীভাবে কাজ করে",
+        "how1": "নাম লেখো", "how2": "ভগ্নাংশ অনুশীলন করো",
+        "how3": "পরে আবার এসো", "how4": "টিউটর তোমার পুরোনো ভুল ধরে অনুশীলন করায়",
+        "mem_on": "🟢 মেমরি চালু · Geniffy চালিত", "mem_off": "⚪ মেমরি বন্ধ",
+        "t_logged": "চলতি ভুলের রেকর্ড", "t_mastered": "আয়ত্ত",
+        "to_work": "যে ভুলগুলো ঠিক করতে হবে:", "from_memory": "🧠 মেমরি থেকে", "new_today": "🆕 আজকের",
     },
 }
 
@@ -219,6 +286,10 @@ def t(key, **kw):
 
 def mname(code):
     return MISCONCEPTIONS[code][lang()]
+
+def badge_text(code):
+    icon, en, bn = BADGES[code]
+    return f"{icon} {en if lang() == 'en' else bn}"
 
 # ---------------------------------------------------------------------------
 # Geniffy helpers
@@ -354,6 +425,8 @@ def make_question(topic, target=None):
         a, c = random.randint(1, b - 1), random.randint(1, d - 1)
         if topic == "sub" and Fraction(a, b) <= Fraction(c, d):
             continue
+        if topic in ("add", "sub") and lcm(b, d) > 24:   # keep the picture readable
+            continue
         correct = correct_answer(topic, a, b, c, d)
         wrongs = wrong_answers(topic, a, b, c, d)
         values = [v for vs in wrongs.values() for v in vs]
@@ -399,23 +472,102 @@ def diagnose(q, answer):
     return None
 
 # ---------------------------------------------------------------------------
+# Visual worked solution: coloured fraction bars (SVG) + steps
+# ---------------------------------------------------------------------------
+INDIGO, PINK, GREEN, AMBER, GREY = "#6366f1", "#ec4899", "#10b981", "#f59e0b", "#e5e7eb"
+
+
+def bars_image(rows):
+    """rows = [(label, numerator, denominator, colour)] -> one <img> with a fraction bar per row.
+    Each bar is cut into `denominator` pieces and `numerator` pieces are coloured.
+    Values above 1 get extra whole bars."""
+    whole_w, gap, label_w, row_h, bar_h = 240, 12, 150, 46, 28
+    max_wholes = max(max(1, -(-n // d)) for _, n, d, _ in rows)
+    width = label_w + max_wholes * (whole_w + gap)
+    height = row_h * len(rows) + 6
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+             f'font-family="Poppins, Segoe UI, sans-serif">']
+    for r, (label, n, d, colour) in enumerate(rows):
+        y = r * row_h + 8
+        parts.append(f'<text x="0" y="{y + 19}" font-size="15" font-weight="600" fill="#1e1b4b">'
+                     f'{label}</text>')
+        wholes = max(1, -(-n // d))
+        piece = whole_w / d
+        for k in range(wholes * d):
+            x = label_w + (k // d) * (whole_w + gap) + (k % d) * piece
+            fill = colour if k < n else GREY
+            parts.append(f'<rect x="{x:.1f}" y="{y}" width="{piece:.1f}" height="{bar_h}" '
+                         f'fill="{fill}" stroke="white" stroke-width="2" rx="3"/>')
+    parts.append("</svg>")
+    b64 = base64.b64encode("".join(parts).encode("utf-8")).decode()
+    return (f'<img src="data:image/svg+xml;base64,{b64}" '
+            f'style="width:100%;max-width:{width}px;margin:6px 0 10px 0;">')
+
+
+def show_solution(q, yours=None):
+    """Step-by-step solution with fraction bars, in the current language."""
+    a, b, c, d, ans = q["a"], q["b"], q["c"], q["d"], q["correct"]
+    if q["topic"] in ("add", "sub"):
+        L = lcm(b, d)
+        x, y = a * L // b, c * L // d
+        z = x + y if q["topic"] == "add" else x - y
+        op = TOPICS[q["topic"]]["symbol"]
+        st.markdown(t("step_lcm", b=b, d=d, L=L))
+        st.markdown(t("step_convert", a=a, b=b, c=c, d=d, x=x, y=y, L=L))
+        st.markdown(bars_image([(f"{a}/{b}", a, b, INDIGO), (f"= {x}/{L}", x, L, INDIGO),
+                                (f"{c}/{d}", c, d, PINK), (f"= {y}/{L}", y, L, PINK)]),
+                    unsafe_allow_html=True)
+        verb = t("verb_add") if q["topic"] == "add" else t("verb_sub")
+        st.markdown(t("step_combine", verb=verb, x=x, op=op, y=y, z=z, L=L))
+        if (z, L) != (ans.numerator, ans.denominator):
+            st.markdown(t("step_simplify", z=z, L=L, ans=ans))
+        rows = [(f"{t('bar_answer')} {z}/{L}", z, L, GREEN)]
+    else:
+        n, m = a * c, b * d
+        st.markdown(t("step_mul1", a=a, c=c, n=n))
+        st.markdown(t("step_mul2", b=b, d=d, m=m))
+        st.markdown(t("step_mul3", n=n, m=m, ans=ans))
+        rows = [(f"{a}/{b}", a, b, INDIGO), (f"{c}/{d}", c, d, PINK),
+                (f"{t('bar_answer')} {ans}", ans.numerator, ans.denominator, GREEN)]
+    # Compare with the student's wrong answer, if it can be drawn
+    if yours is not None and yours != ans and 0 < yours <= 3 and yours.denominator <= 40:
+        rows.append((f"{t('bar_yours')} {yours}", yours.numerator, yours.denominator, AMBER))
+    st.markdown(bars_image(rows), unsafe_allow_html=True)
+
+# ---------------------------------------------------------------------------
 # Session logic
 # ---------------------------------------------------------------------------
+
+def toast(msg):
+    st.session_state.setdefault("toasts", []).append(msg)
+
+
+def show_toasts():
+    for msg in st.session_state.pop("toasts", []):
+        st.toast(msg)
+
 
 def start_session(student, memory_on):
     st.session_state.student = student
     st.session_state.memory_on = memory_on
     st.session_state.feedback = None
+    st.session_state.last = None
     st.session_state.streak = {}
     st.session_state.score = {"right": 0, "wrong": 0}
+    st.session_state.xp = 0
+    st.session_state.fire = 0
     st.session_state.mastered_now = []
     st.session_state.briefing = ""
     st.session_state.open = []
+    st.session_state.recalled = []
     if memory_on:
         mem = get_client().space(space_id_for(student))
         with st.spinner(t("reading")):
             st.session_state.briefing = mem.briefing(cue="fractions practice: past mistakes and misconceptions")
             st.session_state.open = open_misconceptions(mem)
+        st.session_state.recalled = list(st.session_state.open)
+        n = len(st.session_state.open)
+        toast(t("toast_recalled", n=n, name=student) if n else t("toast_fresh", name=student))
     st.session_state.question = next_question()
 
 
@@ -427,6 +579,7 @@ def handle_answer(raw):
         st.session_state.feedback = ("warn", t("type_fraction"))
         return
 
+    st.session_state.last = {"q": q, "yours": answer}
     qtext = question_text(q)
     target = q.get("target")
     mem = get_client().space(space_id_for(student)) if st.session_state.memory_on else None
@@ -435,6 +588,8 @@ def handle_answer(raw):
 
     if answer == q["correct"]:
         st.session_state.score["right"] += 1
+        st.session_state.xp += 10
+        st.session_state.fire += 1
         msg = t("correct", q=qtext, ans=q["correct"])
         if target and target in st.session_state.open:
             st.session_state.streak[target] = st.session_state.streak.get(target, 0) + 1
@@ -445,14 +600,19 @@ def handle_answer(raw):
                         retire_misconception(mem, target, student)
                 st.session_state.open.remove(target)
                 st.session_state.mastered_now.append(target)
-                st.session_state.feedback = ("mastered", msg + "  \n" + t("retired", name=mname(target)))
+                st.session_state.xp += 50
+                toast(t("toast_mastered", b=badge_text(target)))
+                st.session_state.feedback = ("mastered", msg + "  \n" + t("retired", name=mname(target))
+                                             + "  \n" + badge_text(target) + "  +50 XP")
                 return
             msg += "  \n" + t("streak", n=n, m=MASTERY_STREAK)
-        st.session_state.feedback = ("ok", msg)
+        st.session_state.feedback = ("ok", msg + "  \n+10 XP")
         return
 
     # Wrong answer
     st.session_state.score["wrong"] += 1
+    st.session_state.xp += 2          # a little XP for trying
+    st.session_state.fire = 0
     if target:
         st.session_state.streak[target] = 0
     code = diagnose(q, answer)
@@ -466,6 +626,7 @@ def handle_answer(raw):
             batch = get_client().space(BATCH_SPACE)
             save_memory(batch, f"On {today}, student {student} answered {qtext} = {answer} "
                                f"({topic_en}). {info['sentence']}", code)
+            toast(t("toast_saved", name=student, m=mname(code)))
         st.session_state.streak[code] = 0
         if code not in st.session_state.open:
             st.session_state.open.append(code)
@@ -481,45 +642,93 @@ def handle_answer(raw):
 # UI
 # ---------------------------------------------------------------------------
 
-st.set_page_config(page_title="MistakeMate", page_icon="🧠", layout="centered")
+st.set_page_config(page_title="MistakeMate - learns from your mistakes", page_icon="🧠", layout="centered")
 
 st.markdown("""
 <style>
-.hero {background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 60%, #db2777 100%);
-       color: white; padding: 22px 26px; border-radius: 18px; margin-bottom: 18px;}
-.hero h1 {color: white; margin: 0; font-size: 2.1rem;}
-.hero p {margin: 6px 0 0 0; opacity: .92;}
-.qcard {background: #eef2ff; border: 2px solid #c7d2fe; color: #1e1b4b; padding: 26px;
-        border-radius: 18px; text-align: center; margin: 6px 0 14px 0;}
-.qcard .meta {font-size: .9rem; color: #4338ca; font-weight: 600; margin-bottom: 8px;}
-.qcard .q {font-size: 2.4rem; font-weight: 800; letter-spacing: 1px;}
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap');
+h1, h2, h3, h4, p, li, label, input, textarea, .hero, .card, .qcard {
+    font-family: 'Poppins', 'Segoe UI', sans-serif !important;}
+#MainMenu, footer, [data-testid="stAppDeployButton"] {visibility: hidden;}
+.block-container {padding-top: 2rem;}
+
+.hero {background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%);
+       color: white; padding: 26px 30px; border-radius: 22px; margin-bottom: 20px;
+       box-shadow: 0 12px 30px rgba(79, 70, 229, .25); position: relative; overflow: hidden;}
+.hero:after {content: "½ ⅓ ¾ ⅝"; position: absolute; right: 18px; bottom: -10px;
+             font-size: 4.2rem; opacity: .14; font-weight: 800; letter-spacing: 6px;}
+.hero h1 {color: white !important; margin: 0; font-size: 2.2rem; font-weight: 800; padding: 0;}
+.hero p {margin: 6px 0 0 0; opacity: .93; font-size: 1.02rem;}
+
+.cards {display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 8px 0 18px 0;}
+.card {background: white; border: 1px solid #e0e7ff; border-radius: 18px; padding: 18px;
+       box-shadow: 0 4px 14px rgba(30, 27, 75, .06); transition: transform .15s ease;}
+.card:hover {transform: translateY(-4px); box-shadow: 0 10px 24px rgba(79, 70, 229, .15);}
+.card .ic {font-size: 1.9rem;}
+.card b {display: block; margin: 6px 0 4px 0; color: #1e1b4b;}
+.card span {font-size: .86rem; color: #4b5563;}
+.steps {display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 10px 0;}
+.step {background: #eef2ff; color: #3730a3; padding: 7px 14px; border-radius: 999px;
+       font-size: .86rem; font-weight: 600;}
+.arrow {color: #a5b4fc; font-weight: 800;}
+@media (max-width: 700px) {.cards {grid-template-columns: 1fr;}}
+
+.qcard {background: linear-gradient(180deg, #ffffff 0%, #eef2ff 100%); border: 2px solid #c7d2fe;
+        color: #1e1b4b; padding: 28px; border-radius: 22px; text-align: center; margin: 10px 0 14px 0;
+        box-shadow: 0 8px 24px rgba(79, 70, 229, .12);}
+.qcard .meta {font-size: .88rem; color: #4338ca; font-weight: 600; margin-bottom: 10px;}
+.qcard .q {font-size: 2.6rem; font-weight: 800; letter-spacing: 2px;}
+.target {display: inline-block; background: #fef3c7; color: #92400e; border-radius: 999px;
+         padding: 3px 12px; margin-left: 6px; font-size: .8rem;}
+
+.avatar {display: inline-flex; width: 44px; height: 44px; border-radius: 50%;
+         background: linear-gradient(135deg, #6366f1, #db2777); color: white; font-weight: 800;
+         align-items: center; justify-content: center; font-size: 1.1rem; margin-right: 10px;
+         vertical-align: middle; font-family: 'Poppins', sans-serif;}
+.who {font-size: 1.25rem; font-weight: 700; vertical-align: middle; color: #1e1b4b;
+      font-family: 'Poppins', sans-serif;}
+
 .badge {display: inline-block; padding: 3px 12px; border-radius: 999px;
         font-size: .8rem; font-weight: 700; margin-left: 6px;}
 .b-open {background: #fee2e2; color: #991b1b;}
 .b-done {background: #dcfce7; color: #166534;}
+.medal {display: inline-block; background: linear-gradient(135deg, #fde68a, #f59e0b); color: #78350f;
+        border-radius: 14px; padding: 8px 14px; margin: 4px 6px 4px 0; font-weight: 700;
+        box-shadow: 0 4px 10px rgba(245, 158, 11, .3); font-family: 'Poppins', sans-serif;}
+.memchip {display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0;
+          border-radius: 999px; padding: 4px 12px; font-size: .82rem; font-weight: 600;}
+.memchip.off {background: #f3f4f6; color: #4b5563; border-color: #d1d5db;}
 </style>
 """, unsafe_allow_html=True)
 
 
-def hero(subtitle):
-    st.markdown(f'<div class="hero"><h1>MistakeMate 🧠</h1><p>{subtitle}</p></div>',
-                unsafe_allow_html=True)
+def hero(title, subtitle):
+    st.markdown(f'<div class="hero"><h1>{title}</h1><p>{subtitle}</p></div>', unsafe_allow_html=True)
+
+
+def initials(name):
+    return "".join(w[0] for w in name.split()[:2]).upper() or "?"
 
 
 with st.sidebar:
-    st.header("MistakeMate 🧠")
+    st.markdown("## 🧠 MistakeMate")
     choice = st.radio("Language / ভাষা", ["English", "বাংলা"], horizontal=True)
     st.session_state.lang = "bn" if choice == "বাংলা" else "en"
     views = [t("student"), t("progress"), t("teacher")]
     view = st.radio(t("view"), views)
+    st.divider()
     memory_on = st.toggle(t("memory_toggle"), value=True, help=t("memory_help"))
+    chip = f'<span class="memchip">{t("mem_on")}</span>' if memory_on else \
+        f'<span class="memchip off">{t("mem_off")}</span>'
+    st.markdown(chip, unsafe_allow_html=True)
+    st.write("")
     st.session_state.topics = st.multiselect(
         t("topics"), list(TOPICS), default=list(TOPICS),
         format_func=lambda tp: TOPICS[tp][lang()])
 
 # ----- Teacher view -----
 if view == t("teacher"):
-    hero(t("teacher_title"))
+    hero("👩‍🏫 " + t("teacher"), t("teacher_title"))
     st.caption(t("teacher_caption", space=BATCH_SPACE))
     if st.button(t("load_batch"), type="primary"):
         batch = get_client().space(BATCH_SPACE)
@@ -530,34 +739,45 @@ if view == t("teacher"):
                 question += " Answer in Bengali."
             res = batch.ask(question)
             answer = getattr(res, "answer", None)
-            st.subheader(t("summary"))
-            st.write(answer if answer else f"{t('no_answer')} {getattr(res, 'reason', res)}")
 
             counts = {code: 0 for code in MISCONCEPTIONS}
+            mastered = 0
             for m in batch.search("student misconception fractions denominators multiplying", limit=50):
                 code = code_of(m)
-                if code and "mastered" not in (m.text or "").lower():
+                if not code:
+                    continue
+                if "mastered" in (m.text or "").lower():
+                    mastered += 1
+                else:
                     counts[code] += 1
-            st.subheader(t("count_open"))
-            st.bar_chart({mname(c): n for c, n in counts.items()})
+        c1, c2 = st.columns(2)
+        c1.metric(t("t_logged"), sum(counts.values()))
+        c2.metric(t("t_mastered"), mastered)
+        with st.container(border=True):
+            st.subheader("🤖 " + t("summary"))
+            st.write(answer if answer else f"{t('no_answer')} {getattr(res, 'reason', res)}")
+        st.subheader("📊 " + t("count_open"))
+        st.bar_chart({mname(c): n for c, n in counts.items()}, horizontal=True, color="#7c3aed")
     st.stop()
 
 # ----- Progress view -----
 if view == t("progress"):
-    hero(t("timeline"))
+    hero("📈 " + t("progress"), t("timeline"))
     who = st.text_input(t("progress_hint"), value=st.session_state.get("student", ""),
                         placeholder=t("name_ph"))
     if st.button(t("load_progress"), type="primary", disabled=not who.strip()):
         mem = get_client().space(space_id_for(who.strip()))
         with st.spinner(t("loading_progress")):
             rows = student_progress(mem)
-        st.subheader(t("progress_title", name=who.strip()))
+        st.markdown(f'<span class="avatar">{initials(who.strip())}</span>'
+                    f'<span class="who">{t("progress_title", name=who.strip())}</span>',
+                    unsafe_allow_html=True)
+        st.write("")
         if not rows:
             st.info(t("no_progress"))
             st.stop()
 
-        # One card per misconception
-        current = [r for r in rows if r["status"] == "current"]
+        # Summarise each misconception from its memories
         summary = {}
         for r in rows:
             s = summary.setdefault(r["code"], {"open": False, "mastered": False, "times": 0,
@@ -567,31 +787,34 @@ if view == t("progress"):
             else:
                 s["times"] += 1
                 s["first"] = min(s["first"] or r["date"], r["date"])
-        for r in current:
-            if r["mastered"]:
-                summary[r["code"]]["mastered"] = True
-            else:
-                summary[r["code"]]["open"] = True
+            if r["status"] == "current":
+                s["mastered" if r["mastered"] else "open"] = True
 
-        n_open = sum(1 for s in summary.values() if s["open"])
-        n_done = sum(1 for s in summary.values() if s["mastered"] and not s["open"])
-        c1, c2 = st.columns(2)
-        c1.metric(t("m_open"), n_open)
-        c2.metric(t("m_mastered"), n_done)
+        done_codes = [c for c, s in summary.items() if s["mastered"] and not s["open"]]
+        c1, c2, c3 = st.columns(3)
+        c1.metric(t("m_open"), sum(1 for s in summary.values() if s["open"]))
+        c2.metric(t("m_mastered"), len(done_codes))
+        c3.metric(t("badges"), len(done_codes))
 
+        st.subheader("🏅 " + t("badges"))
+        if done_codes:
+            st.markdown("".join(f'<span class="medal">{badge_text(c)}</span>' for c in done_codes),
+                        unsafe_allow_html=True)
+        else:
+            st.caption(t("no_badges"))
+
+        st.write("")
         for code, s in summary.items():
             with st.container(border=True):
-                if s["open"]:
-                    badge = f'<span class="badge b-open">{t("open_label")}</span>'
-                else:
-                    badge = f'<span class="badge b-done">{t("mastered_label")}</span>'
+                badge = (f'<span class="badge b-open">{t("open_label")}</span>' if s["open"]
+                         else f'<span class="badge b-done">{t("mastered_label")}</span>')
                 st.markdown(f"**{mname(code)}** {badge}", unsafe_allow_html=True)
                 line = f"{t('first_seen')}: {s['first'] or '-'} · {t('times')}: {s['times']}"
                 if s["done_on"] and not s["open"]:
                     line += f" · {t('mastered_on')}: {s['done_on']}"
                 st.caption(line)
 
-        st.subheader(t("timeline"))
+        st.subheader("🕒 " + t("timeline"))
         st.dataframe(
             [{t("col_date"): r["date"],
               t("col_mistake"): mname(r["code"]),
@@ -602,36 +825,58 @@ if view == t("progress"):
     st.stop()
 
 # ----- Student view -----
-hero(t("caption"))
+hero("MistakeMate 🧠", t("caption"))
 
 c_name, c_btn = st.columns([3, 1], vertical_alignment="bottom")
 name = c_name.text_input(t("name"), value=st.session_state.get("student", ""), placeholder=t("name_ph"))
 if c_btn.button(t("start"), type="primary", disabled=not name.strip(), width="stretch"):
     start_session(name.strip(), memory_on)
+show_toasts()
 
 if "student" not in st.session_state:
+    # Landing page
+    st.markdown(f"""
+<div class="cards">
+  <div class="card"><div class="ic">🔍</div><b>{t('feat1_t')}</b><span>{t('feat1_d')}</span></div>
+  <div class="card"><div class="ic">🧠</div><b>{t('feat2_t')}</b><span>{t('feat2_d')}</span></div>
+  <div class="card"><div class="ic">🏅</div><b>{t('feat3_t')}</b><span>{t('feat3_d')}</span></div>
+</div>
+<h4>{t('how')}</h4>
+<div class="steps">
+  <span class="step">1 · {t('how1')}</span><span class="arrow">→</span>
+  <span class="step">2 · {t('how2')}</span><span class="arrow">→</span>
+  <span class="step">3 · {t('how3')}</span><span class="arrow">→</span>
+  <span class="step">4 · {t('how4')}</span>
+</div>
+""", unsafe_allow_html=True)
     st.info(t("enter_name"))
     st.stop()
 
 if not st.session_state.memory_on:
     st.warning(t("memory_off"))
 
-# Score bar
+# Student header + score bar
+st.markdown(f'<span class="avatar">{initials(st.session_state.student)}</span>'
+            f'<span class="who">{st.session_state.student}</span>', unsafe_allow_html=True)
+st.write("")
 s = st.session_state.score
-c1, c2, c3 = st.columns(3)
-c1.metric(t("m_right"), s["right"])
-c2.metric(t("m_wrong"), s["wrong"])
-c3.metric(t("m_open"), len(st.session_state.open))
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("⭐ " + t("xp"), st.session_state.xp)
+c2.metric("🔥 " + t("fire"), st.session_state.fire)
+c3.metric("✅ " + t("m_right"), s["right"])
+c4.metric("🎯 " + t("m_open"), len(st.session_state.open))
 
 # Session plan, built from memory
 with st.container(border=True):
-    st.subheader(t("plan_for", name=st.session_state.student))
+    st.subheader("📋 " + t("plan_for", name=st.session_state.student))
     if st.session_state.open:
-        st.write(t("struggled"))
+        recalled = st.session_state.get("recalled", [])
+        st.write(t("struggled") if any(c in recalled for c in st.session_state.open) else t("to_work"))
         for code in st.session_state.open:
             n = st.session_state.streak.get(code, 0)
             topics = ", ".join(TOPICS[tp][lang()] for tp in MISCONCEPTIONS[code]["topics"])
-            st.markdown(f"🎯 **{mname(code)}**  ·  {topics}")
+            tag = t("from_memory") if code in recalled else t("new_today")
+            st.markdown(f"🎯 **{mname(code)}**  ·  {topics}  `{tag}`")
             st.progress(n / MASTERY_STREAK, text=f"{n}/{MASTERY_STREAK}")
         st.caption(t("practise"))
     elif st.session_state.mastered_now:
@@ -639,15 +884,19 @@ with st.container(border=True):
     else:
         st.write(t("no_past"))
 
+    if st.session_state.mastered_now:
+        st.markdown("".join(f'<span class="medal">{badge_text(c)}</span>'
+                            for c in st.session_state.mastered_now), unsafe_allow_html=True)
+
     if st.session_state.memory_on and st.session_state.briefing:
-        with st.expander(t("remembers")):
+        with st.expander("🧠 " + t("remembers")):
             st.text(st.session_state.briefing)
 
 # Question card
 q = st.session_state.question
 meta = TOPICS[q["topic"]][lang()]
 if q.get("target"):
-    meta += " · " + t("targeting", name=mname(q["target"]))
+    meta += f'<span class="target">{t("targeting", name=mname(q["target"]))}</span>'
 st.markdown(f'<div class="qcard"><div class="meta">{meta}</div>'
             f'<div class="q">{question_text(q)} = ?</div></div>', unsafe_allow_html=True)
 
@@ -664,15 +913,22 @@ fb = st.session_state.feedback
 if fb:
     kind, msg = fb
     if kind == "ok":
-        st.success(msg)
+        st.success(msg, icon="✅")
     elif kind == "mastered":
-        st.success(msg)
+        st.success(msg, icon="🏅")
         st.balloons()
     elif kind == "wrong":
-        st.error(msg)
+        st.error(msg, icon="💡")
     else:
         st.warning(msg)
+
+    last = st.session_state.get("last")
+    if kind != "warn" and last:
+        with st.expander("📐 " + t("solution"), expanded=(kind == "wrong")):
+            show_solution(last["q"], last["yours"])
+
     if kind != "warn" and st.button(t("next"), type="primary", width="stretch"):
         st.session_state.question = next_question()
         st.session_state.feedback = None
+        st.session_state.last = None
         st.rerun()
