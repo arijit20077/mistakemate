@@ -27,7 +27,10 @@ their teacher who wants to see the common mistakes across a batch.
    Geniffy's history), and the student earns a badge such as 🛡️ *Denominator Defender*.
 6. **My progress page.** Shows each mistake as "still practising" or "mastered", badges earned, and
    the full memory timeline from Geniffy — including the old notes that `correct()` replaced.
-7. **Teacher view.** A shared batch memory shows which mistakes are most common and who made them.
+7. **Teacher view.** A class report built from a shared batch memory: one row per student, one column
+   per misconception (❌ still making it ×n · ✅ mastered · — never made it), a "needs attention" list,
+   the most common mistakes, an AI summary from Geniffy, a CSV download for Excel, and each student's
+   full report one click away.
 8. **Bengali and English**, switchable at any time. XP points and a 🔥 streak keep practice fun.
 
 **Memory ON vs OFF:** a toggle in the sidebar turns Geniffy off. With memory off, the tutor knows
@@ -38,14 +41,15 @@ All Geniffy code is in [`app.py`](app.py).
 
 | What | Geniffy call | Where in the code |
 |---|---|---|
-| Connect with the API key from `.env` | `Geniffy()` | [`get_client()`](app.py#L298-L300) |
-| One private memory space per student | `client.space("student_<name>")` | [`space_id_for()`](app.py#L303-L305), [`start_session()`](app.py#L564) |
-| Save each wrong answer **with the misconception behind it** and the date | `memories.add(text, labels=...)` | [`save_memory()`](app.py#L308-L315), called from [`handle_answer()`](app.py#L622-L628) |
-| Recap of the student's past at the start of every session | `briefing(cue=...)` | [`start_session()`](app.py#L566) |
-| Find which mistakes are still open, to plan the session | `search(...)` | [`misconception_memories()`](app.py#L331-L341), [`open_misconceptions()`](app.py#L344-L352) |
-| Retire a mastered mistake, keeping the earlier note in history | `memories.correct(id, new_text)` | [`retire_misconception()`](app.py#L355-L373) |
-| Shared batch space for the teacher | `client.space("batch_aot_2026")` + `ask(...)` + `search(...)` | [teacher view](app.py#L729-L761) |
-| "My progress" page: full mistake timeline, including replaced (corrected) memories, and badges | `search(...)` | [`student_progress()`](app.py#L375-L389), [progress view](app.py#L763-L825) |
+| Connect with the API key from `.env` | `Geniffy()` | [`get_client()`](app.py#L343-L345) |
+| One private memory space per student | `client.space("student_<name>")` | [`space_id_for()`](app.py#L348-L350), [`start_session()`](app.py#L695) |
+| Save each wrong answer **with the misconception behind it** and the date | `memories.add(text, labels=...)` | [`save_memory()`](app.py#L353-L360), called from [`handle_answer()`](app.py#L753-L760) |
+| Recap of the student's past at the start of every session | `briefing(cue=...)` | [`start_session()`](app.py#L697) |
+| Find which mistakes are still open, to plan the session | `search(...)` | [`misconception_memories()`](app.py#L376-L386), [`open_misconceptions()`](app.py#L389-L397) |
+| Retire a mastered mistake, keeping the earlier note in history | `memories.correct(id, new_text)` | [`retire_misconception()`](app.py#L400-L418) |
+| "My progress" page: mistake journey + memory timeline, including notes replaced by `correct()` | `search(...)` | [`student_progress()`](app.py#L431-L447), [`render_progress()`](app.py#L937-L1017) |
+| Teacher's class report: one row per student, one column per misconception | shared `client.space("batch_aot_2026")` + `search(...)` | [`batch_records()`](app.py#L450-L487), [`class_report()`](app.py#L490-L520) |
+| Teacher's AI summary of the whole batch | `ask(...)` | [teacher view](app.py#L1081-L1150) |
 
 The tutor's decisions come from memory: the plan ("Today's plan"), the target mistake, and the topic
 of the next question are all chosen from what Geniffy returns.
@@ -58,7 +62,7 @@ of the next question are all chosen from what Geniffy returns.
 3. Answer 2 questions correctly → 🎈 "Mistake retired — mastered!" (`memories.correct`).
 4. Turn **memory OFF** and start again → the tutor remembers nothing.
 5. Open **My progress** → Riya's mistake shows as "Mastered", with the old note kept in the timeline.
-6. Open the **Teacher** view → common mistakes across the batch.
+6. Open the **Teacher** view → the class report shows Riya's mistake as ✅ Mastered.
 
 ## Mistakes it can spot
 | Topic | Misconception | Example |

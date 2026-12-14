@@ -16,9 +16,12 @@ Run with:   streamlit run app.py
 """
 
 import base64
+import csv
+import html
+import io
 import random
 import re
-from datetime import date
+from datetime import date, datetime
 from fractions import Fraction
 from math import lcm
 
@@ -129,6 +132,16 @@ BADGES = {
     "mult_keep_denominator": ("🎯", "Bottom-Line Boss", "হরের বস"),
 }
 
+
+# Short column names for the teacher's table: (English, Bengali)
+SHORT = {
+    "add_denominators": ("Adds denominators", "হর যোগ করে"),
+    "keep_one_denominator": ("Keeps one denominator", "একটা হর রাখে"),
+    "no_numerator_scaling": ("Numerators not scaled", "লব গুণ করে না"),
+    "mult_cross": ("Cross-multiplies", "আড়াআড়ি গুণ"),
+    "mult_keep_denominator": ("Keeps denominator in ×", "গুণে হর রাখে"),
+}
+
 # ---------------------------------------------------------------------------
 # Screen text in English and Bengali
 # ---------------------------------------------------------------------------
@@ -202,6 +215,20 @@ T = {
         "mem_on": "🟢 Memory ON · powered by Geniffy", "mem_off": "⚪ Memory OFF",
         "t_logged": "Open mistakes logged", "t_mastered": "Mastered",
         "to_work": "Mistakes to work on:", "from_memory": "🧠 from memory", "new_today": "🆕 today",
+        "r_student": "Student", "r_open": "Open", "r_mastered": "Mastered", "r_last": "Last active",
+        "r_total": "Mistakes made",
+        "t_students": "Students", "t_common": "Most common mistake",
+        "t_attention": "Needs attention",
+        "t_attention_none": "No student has more than one open mistake. 🎉",
+        "t_table": "Class report",
+        "t_legend": "❌ ×n = still making this mistake (n times)  ·  ✅ = mastered  ·  — = never made it",
+        "t_download": "Download report (CSV, opens in Excel)", "t_ai": "AI summary from Geniffy",
+        "t_open_report": "Open a student's full report", "t_pick": "Choose a student",
+        "t_empty": "No student data yet - ask your students to practise first!",
+        "pill_done": "Mastered",
+        "tl_open": "Still practising", "tl_done": "Mastered", "tl_hist": "Replaced by correct()",
+        "journey": "Mistake journey",
+        "footer": "Built for Studio1 Buildathon 2026 · Memory powered by Geniffy",
     },
     "bn": {
         "caption": "একটি ভগ্নাংশ টিউটর যে তোমার ভুলগুলো মনে রাখে - আর সেগুলো আর না করতে সাহায্য করে।",
@@ -272,6 +299,20 @@ T = {
         "mem_on": "🟢 মেমরি চালু · Geniffy চালিত", "mem_off": "⚪ মেমরি বন্ধ",
         "t_logged": "চলতি ভুলের রেকর্ড", "t_mastered": "আয়ত্ত",
         "to_work": "যে ভুলগুলো ঠিক করতে হবে:", "from_memory": "🧠 মেমরি থেকে", "new_today": "🆕 আজকের",
+        "r_student": "ছাত্র/ছাত্রী", "r_open": "চলতি", "r_mastered": "আয়ত্ত", "r_last": "শেষ অনুশীলন",
+        "r_total": "মোট ভুল",
+        "t_students": "ছাত্রছাত্রী", "t_common": "সবচেয়ে বেশি হওয়া ভুল",
+        "t_attention": "বিশেষ নজর দরকার",
+        "t_attention_none": "কারও একাধিক চলতি ভুল নেই। 🎉",
+        "t_table": "ক্লাসের রিপোর্ট",
+        "t_legend": "❌ ×n = এই ভুল এখনও হচ্ছে (n বার)  ·  ✅ = আয়ত্ত  ·  — = কখনও হয়নি",
+        "t_download": "রিপোর্ট ডাউনলোড (CSV, Excel-এ খোলে)", "t_ai": "Geniffy-র AI সারাংশ",
+        "t_open_report": "কোনো ছাত্র/ছাত্রীর পুরো রিপোর্ট দেখো", "t_pick": "ছাত্র/ছাত্রী বেছে নাও",
+        "t_empty": "এখনও কোনো তথ্য নেই - আগে ছাত্রছাত্রীদের অনুশীলন করতে বলো!",
+        "pill_done": "আয়ত্ত",
+        "tl_open": "অনুশীলন চলছে", "tl_done": "আয়ত্ত", "tl_hist": "correct() দিয়ে বদলানো",
+        "journey": "ভুলের যাত্রা",
+        "footer": "Studio1 Buildathon 2026-এর জন্য তৈরি · মেমরি: Geniffy",
     },
 }
 
@@ -286,6 +327,10 @@ def t(key, **kw):
 
 def mname(code):
     return MISCONCEPTIONS[code][lang()]
+
+def short(code):
+    return SHORT[code][0 if lang() == "en" else 1]
+
 
 def badge_text(code):
     icon, en, bn = BADGES[code]
@@ -305,11 +350,11 @@ def space_id_for(name: str) -> str:
     return f"student_{slug or 'anon'}"
 
 
-def save_memory(mem, text, code=None):
-    """Save one memory. Tries with a label first; falls back to plain text."""
+def save_memory(mem, text, code=None, **extra_labels):
+    """Save one memory. Tries with labels first; falls back to plain text."""
     if code:
         try:
-            return mem.memories.add(text, labels={"misconception": code})
+            return mem.memories.add(text, labels={"misconception": code, **extra_labels})
         except Exception:
             pass
     return mem.memories.add(text)
@@ -368,9 +413,20 @@ def retire_misconception(mem, code, student):
         # The original note may still be learning - record the mastery as a new memory.
         save_memory(mem, new_text, code)
     batch = get_client().space(BATCH_SPACE)
-    save_memory(batch, f"On {today}, student {student} MASTERED the fractions misconception: "
-                       f"{name_en}.", code)
+    save_memory(batch, f"[{student}] [{code}] [mastered] On {today}, student {student} MASTERED the "
+                       f"fractions misconception: {name_en}.", code, student=student, event="mastered")
     return corrected
+
+def nice_time(ts):
+    """'2026-12-14T14:28:23+00:00' -> '14 Dec 2026, 07:58 PM' in the computer's local time."""
+    try:
+        dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+        if dt.tzinfo:
+            dt = dt.astimezone()
+        return dt.strftime("%d %b %Y, %I:%M %p")
+    except (ValueError, TypeError):
+        return str(ts)[:10] or "-"
+
 
 def student_progress(mem):
     """Every memory about a misconception - current AND replaced - for the progress page."""
@@ -381,11 +437,86 @@ def student_progress(mem):
         if not code:
             continue
         text = getattr(m, "text", "") or ""
-        when = str(getattr(m, "said_at", None) or getattr(m, "learned_at", None) or "")[:10]
-        rows.append({"code": code, "date": when, "text": text,
+        ts = str(getattr(m, "said_at", None) or getattr(m, "learned_at", None) or "")
+        source = getattr(m, "source", None)
+        rows.append({"code": code, "ts": ts, "date": ts[:10], "text": text,
+                     "sid": getattr(source, "id", None) or getattr(m, "id", None),
                      "status": getattr(m, "status", "current"),
                      "mastered": "mastered" in text.lower()})
-    rows.sort(key=lambda r: r["date"], reverse=True)
+    rows.sort(key=lambda r: r["ts"], reverse=True)
+    return rows
+
+
+def batch_records(batch):
+    """Read the batch space into clean records: one per saved note (student, mistake, event, time)."""
+    query = "student answered misconception mastered fractions denominators multiplying"
+    try:
+        results = batch.search(query, limit=100)
+    except Exception:
+        results = batch.search(query, limit=50)
+    seen, records = set(), []
+    for m in results:
+        source = getattr(m, "source", None)
+        sid = getattr(source, "id", None) or getattr(m, "id", None)
+        if sid in seen:
+            continue
+        title = getattr(source, "title", "") or ""
+        text = getattr(m, "text", "") or ""
+        labels = getattr(source, "labels", None) or {}
+        labels = labels if isinstance(labels, dict) else {}
+        student, code, event = labels.get("student"), labels.get("misconception"), labels.get("event")
+        tag = re.match(r"\[(.+?)\] \[(\w+)\] \[(mistake|mastered)\]", title or text)
+        if tag:
+            student = student or tag.group(1)
+            code = code or tag.group(2)
+            event = event or tag.group(3)
+        if not student:   # older notes: "On <date>, student Riya answered ..."
+            old = re.search(r"student (.+?) (answered|MASTERED)", f"{title} {text}")
+            if old:
+                student = old.group(1)
+                event = event or ("mastered" if old.group(2) == "MASTERED" else "mistake")
+        if code not in MISCONCEPTIONS:
+            code = code_of(m)
+        if not event:
+            event = "mastered" if "mastered" in f"{title} {text}".lower() else "mistake"
+        if not student or not code:
+            continue
+        seen.add(sid)
+        records.append({"student": student.strip(), "code": code, "event": event,
+                        "ts": str(getattr(m, "said_at", None) or getattr(m, "learned_at", None) or "")})
+    return records
+
+
+def class_report(records):
+    """Turn records into one row per student with a status for every misconception."""
+    students = {}
+    for r in records:
+        key = r["student"].lower()
+        st_row = students.setdefault(key, {"name": r["student"], "last": "",
+                                           "cells": {c: {"n": 0, "last_mistake": "", "mastered_at": ""}
+                                                     for c in MISCONCEPTIONS}})
+        cell = st_row["cells"][r["code"]]
+        if r["event"] == "mastered":
+            cell["mastered_at"] = max(cell["mastered_at"], r["ts"])
+        else:
+            cell["n"] += 1
+            cell["last_mistake"] = max(cell["last_mistake"], r["ts"])
+        st_row["last"] = max(st_row["last"], r["ts"])
+    rows = []
+    for st_row in students.values():
+        n_open = n_done = total = 0
+        for cell in st_row["cells"].values():
+            total += cell["n"]
+            if cell["mastered_at"] and cell["mastered_at"] >= cell["last_mistake"]:
+                cell["status"] = "done"
+                n_done += 1
+            elif cell["n"]:
+                cell["status"] = "open"
+                n_open += 1
+            else:
+                cell["status"] = "none"
+        rows.append({**st_row, "open": n_open, "done": n_done, "total": total})
+    rows.sort(key=lambda r: (-r["open"], -r["total"], r["name"].lower()))
     return rows
 
 # ---------------------------------------------------------------------------
@@ -624,8 +755,9 @@ def handle_answer(raw):
                     f"{answer} (correct answer {q['correct']}). {info['sentence']}")
             save_memory(mem, note, code)
             batch = get_client().space(BATCH_SPACE)
-            save_memory(batch, f"On {today}, student {student} answered {qtext} = {answer} "
-                               f"({topic_en}). {info['sentence']}", code)
+            save_memory(batch, f"[{student}] [{code}] [mistake] On {today}, student {student} answered "
+                               f"{qtext} = {answer} ({topic_en}). {info['sentence']}",
+                        code, student=student, event="mistake")
             toast(t("toast_saved", name=student, m=mname(code)))
         st.session_state.streak[code] = 0
         if code not in st.session_state.open:
@@ -642,7 +774,10 @@ def handle_answer(raw):
 # UI
 # ---------------------------------------------------------------------------
 
-st.set_page_config(page_title="MistakeMate - learns from your mistakes", page_icon="🧠", layout="centered")
+# The teacher's class table needs the full screen width; the other pages look best centred.
+_wide = st.session_state.get("view_radio") in (T["en"]["teacher"], T["bn"]["teacher"])
+st.set_page_config(page_title="MistakeMate - learns from your mistakes", page_icon="🧠",
+                   layout="wide" if _wide else "centered")
 
 st.markdown("""
 <style>
@@ -698,24 +833,237 @@ h1, h2, h3, h4, p, li, label, input, textarea, .hero, .card, .qcard {
 .memchip {display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0;
           border-radius: 999px; padding: 4px 12px; font-size: .82rem; font-weight: 600;}
 .memchip.off {background: #f3f4f6; color: #4b5563; border-color: #d1d5db;}
+[data-testid="stSidebar"] {background: linear-gradient(180deg, #f5f3ff 0%, #fdf4ff 100%);}
+.hero.teal {background: linear-gradient(135deg, #0f766e 0%, #059669 55%, #65a30d 100%);
+            box-shadow: 0 12px 30px rgba(5, 150, 105, .25);}
+.hero.amber {background: linear-gradient(135deg, #c2410c 0%, #ea580c 50%, #db2777 100%);
+             box-shadow: 0 12px 30px rgba(234, 88, 12, .25);}
+.b-hist {background: #f3f4f6; color: #4b5563;}
+
+.stats {display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 6px 0 18px 0;}
+.stat {background: white; border-radius: 16px; padding: 14px 16px; border-top: 4px solid var(--c);
+       box-shadow: 0 4px 14px rgba(30, 27, 75, .07); font-family: 'Poppins', sans-serif;}
+.stat .l {font-size: .74rem; color: #6b7280; font-weight: 600; text-transform: uppercase; letter-spacing: .4px;}
+.stat .v {font-size: 1.8rem; font-weight: 800; color: #1e1b4b; line-height: 1.25;}
+.stat .v.small {font-size: 1rem; padding-top: 8px;}
+
+.rwrap {overflow-x: auto; border-radius: 18px; background: white; border: 1px solid #fed7aa;
+        box-shadow: 0 8px 24px rgba(30, 27, 75, .08); margin: 6px 0 8px 0;}
+table.rtable {border-collapse: collapse; width: 100%; font-family: 'Poppins', sans-serif; font-size: .84rem;}
+.rtable th {background: linear-gradient(135deg, #ea580c, #db2777); color: white; padding: 10px 8px;
+            text-align: center; font-weight: 600; white-space: normal; line-height: 1.25;
+            min-width: 78px; max-width: 120px; font-size: .8rem;}
+.rtable th:first-child, .rtable td:first-child {text-align: left; padding-left: 16px;}
+.rtable td {padding: 9px 6px; text-align: center; border-bottom: 1px solid #ffedd5; white-space: nowrap;}
+.rtable td:first-child {font-weight: 600; color: #1e1b4b;}
+.rtable tr:nth-child(even) td {background: #fffaf5;}
+.rtable tr:hover td {background: #ffedd5;}
+.mini-av {display: inline-flex; width: 30px; height: 30px; border-radius: 50%; color: white;
+          background: linear-gradient(135deg, #f97316, #db2777); font-weight: 700; font-size: .78rem;
+          align-items: center; justify-content: center; margin-right: 8px; vertical-align: middle;}
+.pill {display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: .76rem;}
+.p-open {background: #fee2e2; color: #b91c1c;}
+.p-done {background: #dcfce7; color: #15803d;}
+.p-none {color: #cbd5e1; font-weight: 700;}
+.num {font-weight: 800; font-size: 1rem;}
+.num.red {color: #dc2626;} .num.green {color: #16a34a;}
+.legend {font-size: .8rem; color: #6b7280; margin: 4px 0 14px 0;}
+.chip-warn {display: inline-block; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412;
+            border-radius: 999px; padding: 5px 12px; margin: 3px 6px 3px 0; font-weight: 600; font-size: .85rem;}
+
+.jgrid {display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 6px 0 18px 0;}
+.jcard {background: white; border-radius: 16px; padding: 14px 16px; border-left: 5px solid var(--c);
+        box-shadow: 0 4px 14px rgba(30, 27, 75, .07); font-family: 'Poppins', sans-serif; color: #1e1b4b;}
+.jcard .meta {font-size: .8rem; color: #6b7280; margin-top: 6px;}
+
+.tl {position: relative; margin: 10px 0 10px 10px; padding-left: 28px; border-left: 3px solid #a7f3d0;}
+.tl-item {position: relative; margin-bottom: 14px;}
+.tl-dot {position: absolute; left: -39px; top: 16px; width: 18px; height: 18px; border-radius: 50%;
+         background: var(--c); border: 3px solid white; box-shadow: 0 0 0 2px var(--c);}
+.tl-card {background: white; border-radius: 14px; padding: 12px 16px; font-family: 'Poppins', sans-serif;
+          box-shadow: 0 4px 14px rgba(30, 27, 75, .07); color: #1e1b4b; border-left: 4px solid var(--c);}
+.tl-head {display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+          margin-bottom: 4px;}
+.tl-date {font-size: .8rem; color: #6b7280; font-weight: 600;}
+.tl-card ul {margin: 6px 0 0 0; padding-left: 18px;}
+.tl-card li {font-size: .85rem; color: #374151;}
+.tl-item.hist .tl-card {opacity: .7;}
+.blist {background: white; border-radius: 18px; padding: 16px 20px; margin: 6px 0 18px 0;
+        box-shadow: 0 4px 14px rgba(30, 27, 75, .07); font-family: 'Poppins', sans-serif;}
+.brow {display: grid; grid-template-columns: 300px 1fr 40px; gap: 14px; align-items: center; margin: 9px 0;}
+.bname {font-size: .86rem; font-weight: 600; color: #1e1b4b;}
+.btrack {background: #ffedd5; border-radius: 999px; height: 14px; overflow: hidden;}
+.bfill {background: linear-gradient(90deg, #f97316, #db2777); height: 100%; border-radius: 999px;}
+.bnum {font-weight: 800; color: #c2410c; text-align: right;}
+@media (max-width: 700px) {.brow {grid-template-columns: 1fr 60px 30px;}}
+@media (max-width: 700px) {.stats {grid-template-columns: repeat(2, 1fr);} .jgrid {grid-template-columns: 1fr;}}
 </style>
 """, unsafe_allow_html=True)
 
 
-def hero(title, subtitle):
-    st.markdown(f'<div class="hero"><h1>{title}</h1><p>{subtitle}</p></div>', unsafe_allow_html=True)
+def hero(title, subtitle, cls=""):
+    st.markdown(f'<div class="hero {cls}"><h1>{title}</h1><p>{subtitle}</p></div>', unsafe_allow_html=True)
 
 
 def initials(name):
     return "".join(w[0] for w in name.split()[:2]).upper() or "?"
 
 
+PAGE_BG = {
+    "student": "radial-gradient(circle at 0% 0%, #ede9fe 0%, #fbfaff 40%, #fdf2f8 100%)",
+    "progress": "linear-gradient(160deg, #d1fae5 0%, #ecfdf5 30%, #f8fafc 100%)",
+    "teacher": "linear-gradient(160deg, #ffedd5 0%, #fff7ed 30%, #fdf2f8 100%)",
+}
+
+
+def page_theme(section):
+    """A different background for each section of the app."""
+    st.markdown(f"""<style>
+.stApp, [data-testid="stAppViewContainer"] {{background: {PAGE_BG[section]} !important;}}
+[data-testid="stHeader"] {{background: transparent;}}
+.block-container {{max-width: 1280px; padding-left: 2rem; padding-right: 2rem;}}
+</style>""", unsafe_allow_html=True)
+
+
+def stats_html(items):
+    """items = [(label, value, colour)] -> a row of stat cards."""
+    cards = "".join(
+        f'<div class="stat" style="--c:{c}"><div class="l">{html.escape(str(label))}</div>'
+        f'<div class="v{" small" if len(str(v)) > 6 else ""}">{html.escape(str(v))}</div></div>'
+        for label, v, c in items)
+    return f'<div class="stats">{cards}</div>'
+
+
+def render_progress(name):
+    """The full progress report of one student: stats, badges, mistake journey and memory timeline."""
+    mem = get_client().space(space_id_for(name))
+    with st.spinner(t("loading_progress")):
+        rows = student_progress(mem)
+    st.markdown(f'<span class="avatar">{html.escape(initials(name))}</span>'
+                f'<span class="who">{html.escape(t("progress_title", name=name))}</span>',
+                unsafe_allow_html=True)
+    st.write("")
+    if not rows:
+        st.info(t("no_progress"))
+        return
+
+    # Summarise each misconception from its memories
+    summary = {}
+    for r in rows:
+        s = summary.setdefault(r["code"], {"open": False, "mastered": False, "times": 0,
+                                           "first": "", "done_on": ""})
+        if r["mastered"]:
+            s["done_on"] = max(s["done_on"], r["ts"])
+        else:
+            s["times"] += 1
+            s["first"] = min(s["first"] or r["ts"], r["ts"])
+        if r["status"] == "current":
+            s["mastered" if r["mastered"] else "open"] = True
+    done_codes = [c for c, s in summary.items() if s["mastered"] and not s["open"]]
+
+    st.markdown(stats_html([
+        (t("m_open"), sum(1 for s in summary.values() if s["open"]), "#ef4444"),
+        (t("m_mastered"), len(done_codes), "#10b981"),
+        (t("badges"), len(done_codes), "#f59e0b"),
+        (t("r_total"), sum(s["times"] for s in summary.values()), "#6366f1"),
+    ]), unsafe_allow_html=True)
+
+    st.subheader("🏅 " + t("badges"))
+    if done_codes:
+        st.markdown("".join(f'<span class="medal">{badge_text(c)}</span>' for c in done_codes),
+                    unsafe_allow_html=True)
+    else:
+        st.caption(t("no_badges"))
+
+    # Mistake journey cards
+    st.subheader("🧭 " + t("journey"))
+    cards = []
+    for code, s in summary.items():
+        is_open = s["open"]
+        pill = (f'<span class="badge b-open">{t("open_label")}</span>' if is_open
+                else f'<span class="badge b-done">{t("mastered_label")}</span>')
+        meta = f"{t('first_seen')}: {nice_time(s['first']).split(',')[0] if s['first'] else '-'}" \
+               f" · {t('times')}: {s['times']}"
+        if s["done_on"] and not is_open:
+            meta += f" · {t('mastered_on')}: {nice_time(s['done_on']).split(',')[0]}"
+        icon = "🎯" if is_open else BADGES[code][0]
+        cards.append(f'<div class="jcard" style="--c:{"#ef4444" if is_open else "#10b981"}">'
+                     f'{icon} <b>{html.escape(mname(code))}</b> {pill}'
+                     f'<div class="meta">{html.escape(meta)}</div></div>')
+    st.markdown(f'<div class="jgrid">{"".join(cards)}</div>', unsafe_allow_html=True)
+
+    # Memory timeline: one card per saved note, newest first
+    st.subheader("🕒 " + t("timeline"))
+    groups = {}
+    for r in rows:
+        g = groups.setdefault(r["sid"], {"ts": r["ts"], "code": r["code"], "texts": [], "st": []})
+        g["ts"] = max(g["ts"], r["ts"])
+        if r["text"] not in g["texts"]:
+            g["texts"].append(r["text"])
+        g["st"].append((r["status"], r["mastered"]))
+    items = []
+    for g in sorted(groups.values(), key=lambda g: g["ts"], reverse=True):
+        if any(stt == "current" and m for stt, m in g["st"]):
+            cls, colour, label, pcls = "done", "#10b981", t("tl_done"), "b-done"
+        elif any(stt == "current" for stt, _ in g["st"]):
+            cls, colour, label, pcls = "open", "#ef4444", t("tl_open"), "b-open"
+        else:
+            cls, colour, label, pcls = "hist", "#9ca3af", t("tl_hist"), "b-hist"
+        lis = "".join(f"<li>{html.escape(x)}</li>" for x in g["texts"])
+        items.append(f'<div class="tl-item {cls}" style="--c:{colour}"><div class="tl-dot"></div>'
+                     f'<div class="tl-card"><div class="tl-head"><span class="tl-date">🗓️ '
+                     f'{html.escape(nice_time(g["ts"]))}</span><span class="badge {pcls}">{label}</span></div>'
+                     f'<b>{html.escape(mname(g["code"]))}</b><ul>{lis}</ul></div></div>')
+    st.markdown(f'<div class="tl">{"".join(items)}</div>', unsafe_allow_html=True)
+
+
+def report_table_html(rows):
+    head = "".join(f"<th>{html.escape(short(c))}</th>" for c in MISCONCEPTIONS)
+    body = []
+    for r in rows:
+        cells = []
+        for c in MISCONCEPTIONS:
+            cell = r["cells"][c]
+            if cell["status"] == "open":
+                cells.append(f'<td><span class="pill p-open">❌ ×{cell["n"]}</span></td>')
+            elif cell["status"] == "done":
+                cells.append(f'<td><span class="pill p-done">✅ {t("pill_done")}</span></td>')
+            else:
+                cells.append('<td><span class="p-none">—</span></td>')
+        last = nice_time(r["last"]).split(",")[0][:6] if r["last"] else "-"   # e.g. "14 Dec"
+        body.append(
+            f'<tr><td><span class="mini-av">{html.escape(initials(r["name"]))}</span>{html.escape(r["name"])}</td>'
+            + "".join(cells)
+            + f'<td><span class="num red">{r["open"]}</span></td>'
+            f'<td><span class="num green">{r["done"]}</span></td><td>{html.escape(last)}</td></tr>')
+    return (f'<div class="rwrap"><table class="rtable"><thead><tr><th>{t("r_student")}</th>{head}'
+            f'<th>{t("r_open")}</th><th>{t("r_mastered")}</th><th>{t("r_last")}</th></tr></thead>'
+            f'<tbody>{"".join(body)}</tbody></table></div>')
+
+
+def report_csv(rows):
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["Student"] + [SHORT[c][0] for c in MISCONCEPTIONS] + ["Open", "Mastered", "Last active"])
+    for r in rows:
+        status = []
+        for c in MISCONCEPTIONS:
+            cell = r["cells"][c]
+            status.append(f"still making it (x{cell['n']})" if cell["status"] == "open"
+                          else "mastered" if cell["status"] == "done" else "")
+        w.writerow([r["name"]] + status + [r["open"], r["done"], r["last"][:10]])
+    return out.getvalue().encode("utf-8-sig")   # utf-8-sig so Excel shows Bengali names correctly
+
+
 with st.sidebar:
     st.markdown("## 🧠 MistakeMate")
     choice = st.radio("Language / ভাষা", ["English", "বাংলা"], horizontal=True)
     st.session_state.lang = "bn" if choice == "বাংলা" else "en"
-    views = [t("student"), t("progress"), t("teacher")]
-    view = st.radio(t("view"), views)
+    views = {t("student"): "student", t("progress"): "progress", t("teacher"): "teacher"}
+    icons = {"student": "🎓 ", "progress": "📈 ", "teacher": "👩‍🏫 "}
+    view_label = st.radio(t("view"), list(views), format_func=lambda v: icons[views[v]] + v,
+                          key="view_radio")
+    view = views[view_label]
     st.divider()
     memory_on = st.toggle(t("memory_toggle"), value=True, help=t("memory_help"))
     chip = f'<span class="memchip">{t("mem_on")}</span>' if memory_on else \
@@ -725,103 +1073,92 @@ with st.sidebar:
     st.session_state.topics = st.multiselect(
         t("topics"), list(TOPICS), default=list(TOPICS),
         format_func=lambda tp: TOPICS[tp][lang()])
+    st.divider()
+    st.caption(t("footer"))
+
+page_theme(view)
 
 # ----- Teacher view -----
-if view == t("teacher"):
-    hero("👩‍🏫 " + t("teacher"), t("teacher_title"))
+if view == "teacher":
+    hero("👩‍🏫 " + t("teacher"), t("teacher_title"), "amber")
     st.caption(t("teacher_caption", space=BATCH_SPACE))
     if st.button(t("load_batch"), type="primary"):
         batch = get_client().space(BATCH_SPACE)
         with st.spinner(t("asking")):
+            rows = class_report(batch_records(batch))
             question = ("Which fractions misconceptions are most common across students, "
                         "which students made each one, and which have been mastered?")
             if lang() == "bn":
                 question += " Answer in Bengali."
-            res = batch.ask(question)
-            answer = getattr(res, "answer", None)
+            try:
+                res = batch.ask(question)
+                ai = getattr(res, "answer", None) or f"{t('no_answer')} {getattr(res, 'reason', '')}"
+            except Exception as e:
+                ai = f"{t('no_answer')} {e}"
+        st.session_state.teacher = {"rows": rows, "ai": ai}
 
-            counts = {code: 0 for code in MISCONCEPTIONS}
-            mastered = 0
-            for m in batch.search("student misconception fractions denominators multiplying", limit=50):
-                code = code_of(m)
-                if not code:
-                    continue
-                if "mastered" in (m.text or "").lower():
-                    mastered += 1
-                else:
-                    counts[code] += 1
-        c1, c2 = st.columns(2)
-        c1.metric(t("t_logged"), sum(counts.values()))
-        c2.metric(t("t_mastered"), mastered)
-        with st.container(border=True):
-            st.subheader("🤖 " + t("summary"))
-            st.write(answer if answer else f"{t('no_answer')} {getattr(res, 'reason', res)}")
+    data = st.session_state.get("teacher")
+    if data:
+        rows = data["rows"]
+        if not rows:
+            st.info(t("t_empty"))
+            st.stop()
+
+        per_code = {c: sum(r["cells"][c]["n"] for r in rows) for c in MISCONCEPTIONS}
+        common = max(per_code, key=per_code.get)
+        st.markdown(stats_html([
+            (t("t_students"), len(rows), "#ea580c"),
+            (t("t_logged"), sum(r["open"] for r in rows), "#ef4444"),
+            (t("t_mastered"), sum(r["done"] for r in rows), "#10b981"),
+            (t("t_common"), short(common) if per_code[common] else "-", "#db2777"),
+        ]), unsafe_allow_html=True)
+
+        attention = [r for r in rows if r["open"] >= 2]
+        st.subheader("⚠️ " + t("t_attention"))
+        if attention:
+            st.markdown("".join(f'<span class="chip-warn">{html.escape(r["name"])} · {r["open"]} '
+                                f'{t("r_open").lower()}</span>' for r in attention), unsafe_allow_html=True)
+        else:
+            st.caption(t("t_attention_none"))
+
+        st.subheader("📋 " + t("t_table"))
+        st.markdown(report_table_html(rows), unsafe_allow_html=True)
+        st.markdown(f'<div class="legend">{t("t_legend")}</div>', unsafe_allow_html=True)
+        st.download_button("⬇️ " + t("t_download"), report_csv(rows),
+                           file_name=f"mistakemate_class_report_{date.today().isoformat()}.csv",
+                           mime="text/csv")
+
         st.subheader("📊 " + t("count_open"))
-        st.bar_chart({mname(c): n for c, n in counts.items()}, horizontal=True, color="#7c3aed")
+        counts = {c: sum(1 for r in rows if r["cells"][c]["status"] == "open") for c in MISCONCEPTIONS}
+        top = max(counts.values()) or 1
+        bars = "".join(
+            f'<div class="brow"><div class="bname">{html.escape(mname(c))}</div>'
+            f'<div class="btrack"><div class="bfill" style="width:{n / top * 100:.0f}%"></div></div>'
+            f'<div class="bnum">{n}</div></div>'
+            for c, n in sorted(counts.items(), key=lambda kv: -kv[1]))
+        st.markdown(f'<div class="blist">{bars}</div>', unsafe_allow_html=True)
+
+        with st.expander("🤖 " + t("t_ai")):
+            st.write(data["ai"])
+
+        st.subheader("🔎 " + t("t_open_report"))
+        pick = st.selectbox(t("t_pick"), [r["name"] for r in rows], index=None,
+                            placeholder=t("t_pick"))
+        if pick:
+            with st.container(border=True):
+                render_progress(pick)
     st.stop()
 
 # ----- Progress view -----
-if view == t("progress"):
-    hero("📈 " + t("progress"), t("timeline"))
-    who = st.text_input(t("progress_hint"), value=st.session_state.get("student", ""),
-                        placeholder=t("name_ph"))
-    if st.button(t("load_progress"), type="primary", disabled=not who.strip()):
-        mem = get_client().space(space_id_for(who.strip()))
-        with st.spinner(t("loading_progress")):
-            rows = student_progress(mem)
-        st.markdown(f'<span class="avatar">{initials(who.strip())}</span>'
-                    f'<span class="who">{t("progress_title", name=who.strip())}</span>',
-                    unsafe_allow_html=True)
-        st.write("")
-        if not rows:
-            st.info(t("no_progress"))
-            st.stop()
-
-        # Summarise each misconception from its memories
-        summary = {}
-        for r in rows:
-            s = summary.setdefault(r["code"], {"open": False, "mastered": False, "times": 0,
-                                               "first": "", "done_on": ""})
-            if r["mastered"]:
-                s["done_on"] = max(s["done_on"], r["date"])
-            else:
-                s["times"] += 1
-                s["first"] = min(s["first"] or r["date"], r["date"])
-            if r["status"] == "current":
-                s["mastered" if r["mastered"] else "open"] = True
-
-        done_codes = [c for c, s in summary.items() if s["mastered"] and not s["open"]]
-        c1, c2, c3 = st.columns(3)
-        c1.metric(t("m_open"), sum(1 for s in summary.values() if s["open"]))
-        c2.metric(t("m_mastered"), len(done_codes))
-        c3.metric(t("badges"), len(done_codes))
-
-        st.subheader("🏅 " + t("badges"))
-        if done_codes:
-            st.markdown("".join(f'<span class="medal">{badge_text(c)}</span>' for c in done_codes),
-                        unsafe_allow_html=True)
-        else:
-            st.caption(t("no_badges"))
-
-        st.write("")
-        for code, s in summary.items():
-            with st.container(border=True):
-                badge = (f'<span class="badge b-open">{t("open_label")}</span>' if s["open"]
-                         else f'<span class="badge b-done">{t("mastered_label")}</span>')
-                st.markdown(f"**{mname(code)}** {badge}", unsafe_allow_html=True)
-                line = f"{t('first_seen')}: {s['first'] or '-'} · {t('times')}: {s['times']}"
-                if s["done_on"] and not s["open"]:
-                    line += f" · {t('mastered_on')}: {s['done_on']}"
-                st.caption(line)
-
-        st.subheader("🕒 " + t("timeline"))
-        st.dataframe(
-            [{t("col_date"): r["date"],
-              t("col_mistake"): mname(r["code"]),
-              t("col_status"): (t("history") if r["status"] != "current"
-                                else t("mastered_label") if r["mastered"] else t("open_label")),
-              t("col_memory"): r["text"]} for r in rows],
-            width="stretch", hide_index=True)
+if view == "progress":
+    hero("📈 " + t("progress"), t("timeline"), "teal")
+    c_who, c_go = st.columns([3, 1], vertical_alignment="bottom")
+    who = c_who.text_input(t("progress_hint"), value=st.session_state.get("student", ""),
+                           placeholder=t("name_ph"))
+    if c_go.button(t("load_progress"), type="primary", disabled=not who.strip(), width="stretch"):
+        st.session_state.progress_for = who.strip()
+    if st.session_state.get("progress_for"):
+        render_progress(st.session_state.progress_for)
     st.stop()
 
 # ----- Student view -----
