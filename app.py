@@ -1,5 +1,6 @@
 """
-MistakeMate - an adaptive fractions tutor that remembers each student's mistakes.
+MistakeMate - an adaptive maths tutor that remembers each student's mistakes.
+4 levels: 1 whole numbers, 2 fractions, 3 mixed fractions (BODMAS), 4 shapes word problems.
 Studio1 Buildathon 2026 - PS-03: Adaptive Tutoring from Past Mistakes.
 
 How Geniffy is used (the "memory moment"):
@@ -35,13 +36,40 @@ BATCH_SPACE = "batch_aot_2026"   # shared space for the teacher view
 MASTERY_STREAK = 2               # correct answers in a row needed to retire a mistake
 
 # ---------------------------------------------------------------------------
-# Topics
+# Topics and levels
 # ---------------------------------------------------------------------------
 TOPICS = {
+    "w_add": {"symbol": "+", "en": "Adding numbers", "bn": "সংখ্যার যোগ"},
+    "w_sub": {"symbol": "−", "en": "Subtracting numbers", "bn": "সংখ্যার বিয়োগ"},
+    "w_mul": {"symbol": "×", "en": "Multiplying numbers", "bn": "সংখ্যার গুণ"},
+    "w_div": {"symbol": "÷", "en": "Dividing numbers", "bn": "সংখ্যার ভাগ"},
     "add": {"symbol": "+", "en": "Adding fractions", "bn": "ভগ্নাংশের যোগ"},
     "sub": {"symbol": "-", "en": "Subtracting fractions", "bn": "ভগ্নাংশের বিয়োগ"},
     "mul": {"symbol": "×", "en": "Multiplying fractions", "bn": "ভগ্নাংশের গুণ"},
+    "div": {"symbol": "÷", "en": "Dividing fractions", "bn": "ভগ্নাংশের ভাগ"},
+    "mix": {"symbol": "", "en": "Mixed fraction expressions", "bn": "মিশ্র ভগ্নাংশের অঙ্ক"},
+    "geo": {"symbol": "", "en": "Shape word problems", "bn": "আকারের কথার অঙ্ক"},
 }
+
+LEVELS = {
+    1: {"icon": "🔢", "en": "Number Basics", "bn": "সংখ্যার প্রাথমিক", "colour": "#0ea5e9",
+        "desc_en": "+ − × ÷ with whole numbers", "desc_bn": "পূর্ণসংখ্যার যোগ, বিয়োগ, গুণ, ভাগ",
+        "topics": ["w_add", "w_sub", "w_mul", "w_div"]},
+    2: {"icon": "🍕", "en": "Fraction Basics", "bn": "ভগ্নাংশের প্রাথমিক", "colour": "#8b5cf6",
+        "desc_en": "Add, subtract, multiply, divide fractions", "desc_bn": "ভগ্নাংশের যোগ, বিয়োগ, গুণ, ভাগ",
+        "topics": ["add", "sub", "mul", "div"]},
+    3: {"icon": "🧩", "en": "Mixed Fractions", "bn": "মিশ্র ভগ্নাংশ", "colour": "#f59e0b",
+        "desc_en": "Two operations, BODMAS and brackets", "desc_bn": "দুটো চিহ্ন, BODMAS আর বন্ধনী",
+        "topics": ["mix"]},
+    4: {"icon": "📐", "en": "Shapes & Word Problems", "bn": "আকার ও কথার অঙ্ক", "colour": "#10b981",
+        "desc_en": "Area, perimeter, volume, circles", "desc_bn": "ক্ষেত্রফল, পরিসীমা, আয়তন, বৃত্ত",
+        "topics": ["geo"]},
+}
+LEVEL_GOAL = 5          # correct answers in one session to complete a level
+
+
+def level_of_topic(topic):
+    return next(n for n, lv in LEVELS.items() if topic in lv["topics"])
 
 # ---------------------------------------------------------------------------
 # The misconceptions the tutor knows how to spot.
@@ -120,6 +148,138 @@ MISCONCEPTIONS = {
         "explain_bn": "তুমি লবগুলো গুণ করেছ কিন্তু যোগের মতো হর একই রেখেছ। গুণে সাধারণ হর লাগে না - "
                       "হরগুলোও গুণ করো।",
     },
+    # ----- Level 1: whole numbers -----
+    "no_carry": {
+        "topics": ["w_add"],
+        "en": "Forgetting to carry", "bn": "হাতে রাখা (carry) ভুলে যাওয়া",
+        "sentence": "Misconception: in whole-number addition the student forgot to carry over to the next column.",
+        "keywords": ["forgot to carry", "without carrying", "forgot the carry", "forgetting to carry"],
+        "explain_en": "When a column adds up to 10 or more, write only the ones digit and carry the 1 to "
+                      "the next column.",
+        "explain_bn": "কোনো ঘরের যোগফল ১০ বা তার বেশি হলে শুধু একক অঙ্কটি লেখো আর ১ হাতে রেখে পরের ঘরে যোগ করো।",
+    },
+    "smaller_from_larger": {
+        "topics": ["w_sub"],
+        "en": "Not borrowing (smaller from larger)", "bn": "ধার না নিয়ে বড় থেকে ছোট বিয়োগ",
+        "sentence": "Misconception: in whole-number subtraction the student subtracted the smaller digit from "
+                    "the larger in each column instead of borrowing.",
+        "keywords": ["instead of borrowing", "smaller digit from the larger", "did not borrow",
+                     "without borrowing"],
+        "explain_en": "If the top digit is smaller than the bottom digit, borrow 1 ten from the next column. "
+                      "Don't just flip the subtraction around.",
+        "explain_bn": "উপরের অঙ্ক নিচের অঙ্কের চেয়ে ছোট হলে পাশের ঘর থেকে ১ ধার নাও। উল্টো করে বিয়োগ কোরো না।",
+    },
+    "times_table_slip": {
+        "topics": ["w_mul", "w_div"],
+        "en": "Times-table slip (one group off)", "bn": "নামতায় ভুল (এক গ্রুপ কম/বেশি)",
+        "sentence": "Misconception: the student made a times-table slip, with an answer one group too many "
+                    "or too few.",
+        "keywords": ["times-table slip", "times table slip", "one group too many"],
+        "explain_en": "Your answer is one group off. Count the groups carefully - check the times table "
+                      "line by line.",
+        "explain_bn": "তোমার উত্তর এক গ্রুপ কম বা বেশি। নামতাটা লাইন ধরে ধরে মিলিয়ে দেখো।",
+    },
+    "wrong_operation": {
+        "topics": ["w_add", "w_sub", "w_mul", "w_div"],
+        "en": "Using the wrong operation", "bn": "ভুল চিহ্নের অঙ্ক করা",
+        "sentence": "Misconception: the student used the wrong operation (for example multiplied when the "
+                    "question asked to divide).",
+        "keywords": ["wrong operation", "used the wrong operation", "multiplied when the question"],
+        "explain_en": "Read the sign carefully before you start: + add, − subtract, × multiply, ÷ divide.",
+        "explain_bn": "শুরু করার আগে চিহ্নটা ভালো করে দেখো: + যোগ, − বিয়োগ, × গুণ, ÷ ভাগ।",
+    },
+    # ----- Level 2: dividing fractions -----
+    "div_no_flip": {
+        "topics": ["div"],
+        "en": "Dividing without flipping", "bn": "উল্টো না করে ভাগ",
+        "sentence": "Misconception: when dividing fractions the student multiplied straight across without "
+                    "flipping the second fraction.",
+        "keywords": ["without flipping", "did not flip", "multiplied straight across"],
+        "explain_en": "To divide by a fraction, flip the SECOND fraction (its reciprocal) and then multiply.",
+        "explain_bn": "ভগ্নাংশ দিয়ে ভাগ করতে দ্বিতীয় ভগ্নাংশটি উল্টে দাও (অন্যোন্যক), তারপর গুণ করো।",
+    },
+    "div_flip_first": {
+        "topics": ["div"],
+        "en": "Flipping the wrong fraction", "bn": "ভুল ভগ্নাংশ উল্টানো",
+        "sentence": "Misconception: when dividing fractions the student flipped the first fraction instead "
+                    "of the second.",
+        "keywords": ["flipped the first fraction", "flipped the wrong fraction"],
+        "explain_en": "Keep the first fraction as it is. Only the fraction you divide BY gets flipped.",
+        "explain_bn": "প্রথম ভগ্নাংশ যেমন আছে তেমনই রাখো। যেটা দিয়ে ভাগ করছ শুধু সেটাই উল্টাও।",
+    },
+    # ----- Level 3: two operations -----
+    "bodmas_order": {
+        "topics": ["mix"],
+        "en": "Ignoring BODMAS (order of operations)", "bn": "BODMAS-এর নিয়ম না মানা",
+        "sentence": "Misconception: in a mixed expression the student worked strictly left to right and "
+                    "ignored the order of operations (BODMAS).",
+        "keywords": ["order of operations", "bodmas", "left to right"],
+        "explain_en": "Multiplication and division come BEFORE addition and subtraction (BODMAS). "
+                      "Do the × or ÷ part first, then the + or −.",
+        "explain_bn": "যোগ-বিয়োগের আগে গুণ-ভাগ করতে হয় (BODMAS)। আগে × বা ÷ অংশটা করো, তারপর + বা −।",
+    },
+    "ignored_brackets": {
+        "topics": ["mix"],
+        "en": "Ignoring the brackets", "bn": "বন্ধনী উপেক্ষা করা",
+        "sentence": "Misconception: the student ignored the brackets and multiplied before working out the "
+                    "part inside the brackets.",
+        "keywords": ["ignored the brackets", "ignoring the brackets", "inside the brackets"],
+        "explain_en": "Brackets come FIRST in BODMAS. Work out the part inside ( ) before anything else.",
+        "explain_bn": "BODMAS-এ বন্ধনী সবার আগে। আগে ( )-এর ভেতরের অংশটা করো।",
+    },
+    # ----- Level 4: shapes -----
+    "area_perimeter_mixup": {
+        "topics": ["geo"],
+        "en": "Mixing up area and perimeter", "bn": "ক্ষেত্রফল আর পরিসীমা গুলিয়ে ফেলা",
+        "sentence": "Misconception: in a geometry problem the student mixed up area and perimeter "
+                    "(or circumference).",
+        "keywords": ["mixed up area and perimeter", "area and perimeter", "area with perimeter"],
+        "explain_en": "Perimeter is the distance AROUND a shape (add up the sides). Area is the space INSIDE "
+                      "it (square units). Check which one the question asks for.",
+        "explain_bn": "পরিসীমা হলো আকারের চারপাশের দূরত্ব (বাহুগুলোর যোগফল)। ক্ষেত্রফল হলো ভেতরের জায়গা "
+                      "(বর্গ একক)। প্রশ্নে কোনটা চাওয়া হয়েছে দেখো।",
+    },
+    "triangle_half": {
+        "topics": ["geo"],
+        "en": "Forgetting the ½ in triangle area", "bn": "ত্রিভুজের ক্ষেত্রফলে ½ ভুলে যাওয়া",
+        "sentence": "Misconception: the student forgot to multiply by one half when finding the area of a "
+                    "triangle.",
+        "keywords": ["forgot to multiply by one half", "forgot the half", "one half"],
+        "explain_en": "Area of a triangle = ½ × base × height. Without the ½ you get the area of a whole "
+                      "rectangle!",
+        "explain_bn": "ত্রিভুজের ক্ষেত্রফল = ½ × ভূমি × উচ্চতা। ½ বাদ দিলে পুরো আয়তক্ষেত্রের ক্ষেত্রফল হয়ে যায়!",
+    },
+    "radius_diameter": {
+        "topics": ["geo"],
+        "en": "Mixing up radius and diameter", "bn": "ব্যাসার্ধ আর ব্যাস গুলিয়ে ফেলা",
+        "sentence": "Misconception: in a circle problem the student mixed up the radius and the diameter.",
+        "keywords": ["radius and the diameter", "radius and diameter", "used the diameter"],
+        "explain_en": "Radius = centre to edge. Diameter = edge to edge = 2 × radius. The formulas use the "
+                      "radius r.",
+        "explain_bn": "ব্যাসার্ধ = কেন্দ্র থেকে পরিধি। ব্যাস = এক পাশ থেকে অন্য পাশ = ২ × ব্যাসার্ধ। "
+                      "সূত্রে ব্যাসার্ধ (r) লাগে।",
+    },
+    "not_squared": {
+        "topics": ["geo"],
+        "en": "Forgetting to square or cube", "bn": "বর্গ বা ঘন করতে ভুলে যাওয়া",
+        "sentence": "Misconception: the student did not square or cube correctly (for example multiplied "
+                    "by 2 or 3 instead of squaring or cubing).",
+        "keywords": ["instead of squaring", "instead of cubing", "forgot to square", "forgot to cube",
+                     "square or cube"],
+        "explain_en": "r² means r × r (not r × 2). a³ means a × a × a (not a × 3).",
+        "explain_bn": "r² মানে r × r (r × 2 নয়)। a³ মানে a × a × a (a × 3 নয়)।",
+    },
+    "half_perimeter": {
+        "topics": ["geo"],
+        "en": "Adding only two sides for perimeter", "bn": "পরিসীমায় শুধু দুটো বাহু যোগ করা",
+        "sentence": "Misconception: for a perimeter the student added only two of the sides instead of "
+                    "going all the way around the shape.",
+        "keywords": ["only two of the sides", "only two sides", "all the way around"],
+        "explain_en": "Perimeter goes ALL the way around. A rectangle has 4 sides: 2 × (length + breadth). "
+                      "A square has 4 equal sides: 4 × side.",
+        "explain_bn": "পরিসীমা মানে পুরো চারপাশ। আয়তক্ষেত্রের ৪টি বাহু: ২ × (দৈর্ঘ্য + প্রস্থ)। "
+                      "বর্গক্ষেত্রের ৪টি সমান বাহু: ৪ × বাহু।",
+    },
 }
 
 
@@ -130,6 +290,19 @@ BADGES = {
     "no_numerator_scaling": ("⚖️", "Scale Master", "মাপের মাস্টার"),
     "mult_cross": ("🥷", "Multiplication Ninja", "গুণের নিনজা"),
     "mult_keep_denominator": ("🎯", "Bottom-Line Boss", "হরের বস"),
+    "no_carry": ("🎒", "Carry Captain", "ক্যারি ক্যাপ্টেন"),
+    "smaller_from_larger": ("🏦", "Borrowing Boss", "ধার নেওয়ার ওস্তাদ"),
+    "times_table_slip": ("✖️", "Times-Table Titan", "নামতার রাজা"),
+    "wrong_operation": ("🔍", "Sign Detective", "চিহ্ন গোয়েন্দা"),
+    "div_no_flip": ("🔃", "Flip Master", "উল্টানোর ওস্তাদ"),
+    "div_flip_first": ("🪞", "Reciprocal Ranger", "অন্যোন্যক রেঞ্জার"),
+    "bodmas_order": ("🧠", "BODMAS Boss", "BODMAS বস"),
+    "ignored_brackets": ("🧱", "Bracket Boss", "বন্ধনীর বস"),
+    "area_perimeter_mixup": ("📏", "Shape Sense", "আকারের বোধ"),
+    "triangle_half": ("🔺", "Triangle Pro", "ত্রিভুজ প্রো"),
+    "radius_diameter": ("⭕", "Circle Champion", "বৃত্ত চ্যাম্পিয়ন"),
+    "not_squared": ("🟦", "Power Player", "ঘাতের খেলোয়াড়"),
+    "half_perimeter": ("🧵", "Perimeter Pro", "পরিসীমা প্রো"),
 }
 
 
@@ -140,6 +313,19 @@ SHORT = {
     "no_numerator_scaling": ("Numerators not scaled", "লব গুণ করে না"),
     "mult_cross": ("Cross-multiplies", "আড়াআড়ি গুণ"),
     "mult_keep_denominator": ("Keeps denominator in ×", "গুণে হর রাখে"),
+    "no_carry": ("Forgets to carry", "হাতে রাখে না"),
+    "smaller_from_larger": ("Doesn't borrow", "ধার নেয় না"),
+    "times_table_slip": ("Times-table slip", "নামতায় ভুল"),
+    "wrong_operation": ("Wrong operation", "ভুল চিহ্ন"),
+    "div_no_flip": ("Divides without flipping", "উল্টায় না"),
+    "div_flip_first": ("Flips wrong fraction", "ভুলটা উল্টায়"),
+    "bodmas_order": ("Ignores BODMAS", "BODMAS মানে না"),
+    "ignored_brackets": ("Ignores brackets", "বন্ধনী মানে না"),
+    "area_perimeter_mixup": ("Area ↔ perimeter", "ক্ষেত্রফল ↔ পরিসীমা"),
+    "triangle_half": ("Forgets ½ (triangle)", "½ ভুলে যায়"),
+    "radius_diameter": ("Radius ↔ diameter", "ব্যাসার্ধ ↔ ব্যাস"),
+    "not_squared": ("Forgets to square/cube", "বর্গ/ঘন ভুলে যায়"),
+    "half_perimeter": ("Adds only 2 sides", "দুটো বাহু যোগ"),
 }
 
 # ---------------------------------------------------------------------------
@@ -147,7 +333,7 @@ SHORT = {
 # ---------------------------------------------------------------------------
 T = {
     "en": {
-        "caption": "A fractions tutor that remembers your mistakes - and helps you stop making them.",
+        "caption": "A maths tutor that remembers your mistakes - and helps you stop making them.",
         "student": "Student", "teacher": "Teacher", "view": "View",
         "memory_toggle": "Geniffy memory ON",
         "memory_help": "Turn off to show what the tutor is like without memory.",
@@ -229,9 +415,30 @@ T = {
         "tl_open": "Still practising", "tl_done": "Mastered", "tl_hist": "Replaced by correct()",
         "journey": "Mistake journey",
         "footer": "Built for Studio1 Buildathon 2026 · Memory powered by Geniffy",
+        "level": "Level", "choose_level": "Choose your level", "level_done": "Completed",
+        "practise_btn": "Practise", "current_btn": "✓ Practising", "to_fix": "{n} to fix",
+        "toast_level": "🏆 Level {n} complete! Saved to your memory.",
+        "level_complete_msg": "🏆 **Level {n} complete!** +30 XP. Try the next level when you're ready.",
+        "switch_hint": "practise in Level {n}",
+        "answer_num": "Your answer (numbers only, e.g. 154)",
+        "formula": "Formula", "working": "Working", "answer_word": "Answer",
+        "ones": "Ones", "tens": "Tens", "hundreds": "Hundreds", "thousands": "Thousands",
+        "write": "write", "carry": "carry", "borrow": "borrow 1 ten", "carried": "carried",
+        "mul_groups": "**{a} × {b}** means {b} groups of {a}. Look at the times table around it:",
+        "div_check": "**{a} ÷ {b} = {c}**, because **{b} × {c} = {a}**. Check with the times table:",
+        "step_flip": "**Step 1 · Flip the second fraction:** {c}/{d} becomes **{d}/{c}**.",
+        "step_div_mul": "**Step 2 · Multiply:** {a}/{b} × {d}/{c} = **{n}/{m}**.",
+        "step_div_simplify": "**Step 3 · Simplify:** {n}/{m} = **{ans}**.",
+        "bodmas_card": "Order to follow: **B**rackets → **O**rders → **D**ivision → **M**ultiplication → "
+                       "**A**ddition → **S**ubtraction",
+        "step_first": "**Step 1 · {what} first:** {expr} = **{val}**",
+        "step_next": "**Step 2 · Then:** {expr} = **{val}**",
+        "what_mul": "Multiply", "what_div": "Divide", "what_br": "Brackets",
+        "levels_col": "Levels done", "levels_stat": "Levels completed",
+        "level_strip": "4 levels, from numbers to shapes",
     },
     "bn": {
-        "caption": "একটি ভগ্নাংশ টিউটর যে তোমার ভুলগুলো মনে রাখে - আর সেগুলো আর না করতে সাহায্য করে।",
+        "caption": "একটি অঙ্কের টিউটর যে তোমার ভুলগুলো মনে রাখে - আর সেগুলো আর না করতে সাহায্য করে।",
         "student": "ছাত্র/ছাত্রী", "teacher": "শিক্ষক", "view": "দৃশ্য",
         "memory_toggle": "Geniffy মেমরি চালু",
         "memory_help": "মেমরি ছাড়া টিউটর কেমন, দেখাতে বন্ধ করো।",
@@ -313,6 +520,26 @@ T = {
         "tl_open": "অনুশীলন চলছে", "tl_done": "আয়ত্ত", "tl_hist": "correct() দিয়ে বদলানো",
         "journey": "ভুলের যাত্রা",
         "footer": "Studio1 Buildathon 2026-এর জন্য তৈরি · মেমরি: Geniffy",
+        "level": "লেভেল", "choose_level": "তোমার লেভেল বেছে নাও", "level_done": "শেষ",
+        "practise_btn": "অনুশীলন", "current_btn": "✓ চলছে", "to_fix": "{n}টি ঠিক করতে হবে",
+        "toast_level": "🏆 লেভেল {n} শেষ! তোমার মেমরিতে সেভ হলো।",
+        "level_complete_msg": "🏆 **লেভেল {n} শেষ!** +30 XP। তৈরি হলে পরের লেভেলে যাও।",
+        "switch_hint": "লেভেল {n}-এ অনুশীলন",
+        "answer_num": "তোমার উত্তর (শুধু সংখ্যা, যেমন 154)",
+        "formula": "সূত্র", "working": "হিসাব", "answer_word": "উত্তর",
+        "ones": "একক", "tens": "দশক", "hundreds": "শতক", "thousands": "হাজার",
+        "write": "লেখো", "carry": "হাতে", "borrow": "১ দশক ধার নাও", "carried": "হাতের",
+        "mul_groups": "**{a} × {b}** মানে {a}-কে {b} বার নেওয়া। আশেপাশের নামতাটা দেখো:",
+        "div_check": "**{a} ÷ {b} = {c}**, কারণ **{b} × {c} = {a}**। নামতা দিয়ে মিলিয়ে দেখো:",
+        "step_flip": "**ধাপ ১ · দ্বিতীয় ভগ্নাংশটি উল্টাও:** {c}/{d} হয়ে যায় **{d}/{c}**।",
+        "step_div_mul": "**ধাপ ২ · গুণ করো:** {a}/{b} × {d}/{c} = **{n}/{m}**।",
+        "step_div_simplify": "**ধাপ ৩ · সরল করো:** {n}/{m} = **{ans}**।",
+        "bodmas_card": "এই ক্রমে করো: **B** বন্ধনী → **O** ঘাত → **D** ভাগ → **M** গুণ → **A** যোগ → **S** বিয়োগ",
+        "step_first": "**ধাপ ১ · আগে {what}:** {expr} = **{val}**",
+        "step_next": "**ধাপ ২ · তারপর:** {expr} = **{val}**",
+        "what_mul": "গুণ", "what_div": "ভাগ", "what_br": "বন্ধনী",
+        "levels_col": "শেষ করা লেভেল", "levels_stat": "শেষ করা লেভেল",
+        "level_strip": "৪টি লেভেল, সংখ্যা থেকে আকার পর্যন্ত",
     },
 }
 
@@ -375,7 +602,7 @@ def code_of(memory):
 
 def misconception_memories(mem):
     """Return (code, memory) pairs for every current memory about a misconception."""
-    results = mem.search("fractions misconception denominators numerators multiplying mistake", limit=30)
+    results = mem.search("maths misconception mistake student answered", limit=50)
     pairs = []
     for m in results:
         if getattr(m, "status", "current") != "current":
@@ -431,8 +658,7 @@ def nice_time(ts):
 def student_progress(mem):
     """Every memory about a misconception - current AND replaced - for the progress page."""
     rows = []
-    for m in mem.search("fractions misconception denominators numerators multiplying mistake mastered",
-                        limit=50):
+    for m in mem.search("maths misconception mistake mastered student answered", limit=50):
         code = code_of(m)
         if not code:
             continue
@@ -449,7 +675,7 @@ def student_progress(mem):
 
 def batch_records(batch):
     """Read the batch space into clean records: one per saved note (student, mistake, event, time)."""
-    query = "student answered misconception mastered fractions denominators multiplying"
+    query = "student answered misconception mastered completed level"
     try:
         results = batch.search(query, limit=100)
     except Exception:
@@ -465,7 +691,13 @@ def batch_records(batch):
         labels = getattr(source, "labels", None) or {}
         labels = labels if isinstance(labels, dict) else {}
         student, code, event = labels.get("student"), labels.get("misconception"), labels.get("event")
-        tag = re.match(r"\[(.+?)\] \[(\w+)\] \[(mistake|mastered)\]", title or text)
+        tag = re.match(r"\[(.+?)\] \[(\w+)\] \[(mistake|mastered|level)\]", title or text)
+        if tag and tag.group(3) == "level":
+            seen.add(sid)
+            records.append({"student": tag.group(1).strip(), "code": None, "event": "level",
+                            "level": int(tag.group(2).lstrip("L") or 0),
+                            "ts": str(getattr(m, "said_at", None) or getattr(m, "learned_at", None) or "")})
+            continue
         if tag:
             student = student or tag.group(1)
             code = code or tag.group(2)
@@ -492,9 +724,13 @@ def class_report(records):
     students = {}
     for r in records:
         key = r["student"].lower()
-        st_row = students.setdefault(key, {"name": r["student"], "last": "",
+        st_row = students.setdefault(key, {"name": r["student"], "last": "", "levels": set(),
                                            "cells": {c: {"n": 0, "last_mistake": "", "mastered_at": ""}
                                                      for c in MISCONCEPTIONS}})
+        st_row["last"] = max(st_row["last"], r["ts"])
+        if r["event"] == "level":
+            st_row["levels"].add(r["level"])
+            continue
         cell = st_row["cells"][r["code"]]
         if r["event"] == "mastered":
             cell["mastered_at"] = max(cell["mastered_at"], r["ts"])
@@ -520,12 +756,95 @@ def class_report(records):
     return rows
 
 # ---------------------------------------------------------------------------
-# Question generator + misconception detector (plain Python, no AI needed)
+# Question generators for the 4 levels + misconception detector (plain Python, no AI needed).
+# Every question carries the answer each misconception would produce ("wrongs"), so a wrong
+# answer can be matched to the exact misunderstanding behind it.
 # ---------------------------------------------------------------------------
+PI = Fraction(22, 7)
+
+
+def close(x, y, tol):
+    """Equal, or within a relative tolerance (used for π questions, so 3.14 is accepted too)."""
+    if tol == 0:
+        return x == y
+    return abs(x - y) <= tol * max(abs(y), 1)
+
+
+def distinct(correct, wrongs, tol=0):
+    """Every misconception must give its own answer, different from the right one."""
+    gap = max(tol * 3, 0)
+    values = [(code, v) for code, vs in wrongs.items() for v in vs]
+    for code, v in values:
+        if close(v, correct, gap) or v <= 0:
+            return False
+        if any(oc != code and close(v, ov, gap) for oc, ov in values):
+            return False
+    return True
+
+
+def fmt(x):
+    """Fraction -> '5/6', or '154' for whole numbers."""
+    x = Fraction(x)
+    return str(x.numerator) if x.denominator == 1 else f"{x.numerator}/{x.denominator}"
+
+
+def digits(n, width):
+    return [int(ch) for ch in str(n).rjust(width, "0")]
+
+
+# ----- Level 1: whole numbers -----
+
+def no_carry_sum(a, b):
+    w = max(len(str(a)), len(str(b)))
+    return int("".join(str((x + y) % 10) for x, y in zip(digits(a, w), digits(b, w))))
+
+
+def no_borrow_diff(a, b):
+    w = len(str(a))
+    return int("".join(str(abs(x - y)) for x, y in zip(digits(a, w), digits(b, w))))
+
+
+def whole_question(topic):
+    while True:
+        if topic == "w_add":
+            a, b = random.randint(15, 489), random.randint(15, 389)
+            correct = a + b
+            if no_carry_sum(a, b) == correct:        # needs at least one carry
+                continue
+            wrongs = {"no_carry": [no_carry_sum(a, b)], "wrong_operation": [abs(a - b)]}
+            expr = f"{a} + {b}"
+        elif topic == "w_sub":
+            a = random.randint(40, 899)
+            b = random.randint(12, a - 5)
+            correct = a - b
+            if no_borrow_diff(a, b) == correct:      # needs at least one borrow
+                continue
+            wrongs = {"smaller_from_larger": [no_borrow_diff(a, b)], "wrong_operation": [a + b]}
+            expr = f"{a} − {b}"
+        elif topic == "w_mul":
+            a, b = random.randint(3, 15), random.randint(3, 12)
+            correct = a * b
+            wrongs = {"times_table_slip": [a * (b - 1), a * (b + 1)], "wrong_operation": [a + b]}
+            expr = f"{a} × {b}"
+        else:  # w_div
+            b, c = random.randint(2, 12), random.randint(3, 12)
+            a = b * c
+            correct = c
+            wrongs = {"times_table_slip": [c - 1, c + 1], "wrong_operation": [a * b, a - b]}
+            expr = f"{a} ÷ {b}"
+            a_, b_ = a, b
+        wrongs = {k: [Fraction(v) for v in vs] for k, vs in wrongs.items()}
+        if distinct(Fraction(correct), wrongs):
+            data = {"a": a if topic != "w_div" else a_, "b": b if topic != "w_div" else b_}
+            return {"kind": "whole", "topic": topic, "expr": expr, "correct": Fraction(correct),
+                    "wrongs": wrongs, "tol": 0, "data": data}
+
+
+# ----- Level 2: fractions -----
 
 def correct_answer(topic, a, b, c, d):
     x, y = Fraction(a, b), Fraction(c, d)
-    return {"add": x + y, "sub": x - y, "mul": x * y}[topic]
+    return {"add": x + y, "sub": x - y, "mul": x * y, "div": x / y}[topic]
 
 
 def wrong_answers(topic, a, b, c, d):
@@ -543,14 +862,18 @@ def wrong_answers(topic, a, b, c, d):
             "keep_one_denominator": [Fraction(a - c, b), Fraction(a - c, d)],
             "no_numerator_scaling": [Fraction(a - c, b * d), Fraction(a - c, L)],
         }
-    return {  # mul
-        "mult_cross": [Fraction(a * d, b * c)],
-        "mult_keep_denominator": [Fraction(a * c, b), Fraction(a * c, d), Fraction(a * c, L)],
+    if topic == "mul":
+        return {
+            "mult_cross": [Fraction(a * d, b * c)],
+            "mult_keep_denominator": [Fraction(a * c, b), Fraction(a * c, d), Fraction(a * c, L)],
+        }
+    return {  # div
+        "div_no_flip": [Fraction(a * c, b * d)],
+        "div_flip_first": [Fraction(b * c, a * d)],
     }
 
 
-def make_question(topic, target=None):
-    """Random a/b (op) c/d where every misconception gives a distinct, recognisable answer."""
+def frac_question(topic):
     while True:
         b, d = random.sample(range(2, 10), 2)
         a, c = random.randint(1, b - 1), random.randint(1, d - 1)
@@ -561,44 +884,248 @@ def make_question(topic, target=None):
         correct = correct_answer(topic, a, b, c, d)
         wrongs = wrong_answers(topic, a, b, c, d)
         values = [v for vs in wrongs.values() for v in vs]
-        if correct in values:
+        if correct in values or any(v <= 0 for v in values):
             continue
-        clash = False
-        for code, vs in wrongs.items():
-            others = [v for oc, ovs in wrongs.items() if oc != code for v in ovs]
-            if any(v in others for v in vs):
-                clash = True
+        clash = any(v in [ov for oc, ovs in wrongs.items() if oc != code for ov in ovs]
+                    for code, vs in wrongs.items() for v in vs)
         if not clash:
-            return {"topic": topic, "a": a, "b": b, "c": c, "d": d,
-                    "correct": correct, "target": target}
+            return {"kind": "frac", "topic": topic, "correct": correct, "wrongs": wrongs, "tol": 0,
+                    "expr": f"{a}/{b} {TOPICS[topic]['symbol']} {c}/{d}",
+                    "data": {"a": a, "b": b, "c": c, "d": d}}
+
+
+# ----- Level 3: two operations with fractions -----
+
+def small_fraction():
+    d = random.randint(2, 6)
+    return Fraction(random.randint(1, d - 1), d)
+
+
+def mix_question():
+    while True:
+        x, y, z = small_fraction(), small_fraction(), small_fraction()
+        form = random.choice(["add_mul", "sub_mul", "add_div", "br_mul", "br_sub_mul"])
+        if form == "add_mul":
+            expr, correct = f"{fmt(x)} + {fmt(y)} × {fmt(z)}", x + y * z
+            wrongs = {"bodmas_order": [(x + y) * z]}
+            steps = [("what_mul", f"{fmt(y)} × {fmt(z)}", y * z), (None, f"{fmt(x)} + {fmt(y * z)}", correct)]
+        elif form == "sub_mul":
+            expr, correct = f"{fmt(x)} − {fmt(y)} × {fmt(z)}", x - y * z
+            wrongs = {"bodmas_order": [(x - y) * z]}
+            steps = [("what_mul", f"{fmt(y)} × {fmt(z)}", y * z), (None, f"{fmt(x)} − {fmt(y * z)}", correct)]
+        elif form == "add_div":
+            expr, correct = f"{fmt(x)} + {fmt(y)} ÷ {fmt(z)}", x + y / z
+            wrongs = {"bodmas_order": [(x + y) / z]}
+            steps = [("what_div", f"{fmt(y)} ÷ {fmt(z)}", y / z), (None, f"{fmt(x)} + {fmt(y / z)}", correct)]
+        elif form == "br_mul":
+            expr, correct = f"({fmt(x)} + {fmt(y)}) × {fmt(z)}", (x + y) * z
+            wrongs = {"ignored_brackets": [x + y * z]}
+            steps = [("what_br", f"{fmt(x)} + {fmt(y)}", x + y), (None, f"{fmt(x + y)} × {fmt(z)}", correct)]
+        else:
+            expr, correct = f"({fmt(x)} − {fmt(y)}) × {fmt(z)}", (x - y) * z
+            wrongs = {"ignored_brackets": [x - y * z]}
+            steps = [("what_br", f"{fmt(x)} − {fmt(y)}", x - y), (None, f"{fmt(x - y)} × {fmt(z)}", correct)]
+        if correct <= 0 or correct.denominator > 60:
+            continue
+        if distinct(correct, wrongs):
+            return {"kind": "mix", "topic": "mix", "expr": expr, "correct": correct, "wrongs": wrongs,
+                    "tol": 0, "data": {"steps": steps}}
+
+
+# ----- Level 4: shapes word problems -----
+
+def geo_question():
+    while True:
+        kind = random.choice(["sq_area", "sq_perim", "rect_area", "rect_perim", "tri_area", "tri_perim",
+                              "circle_area_r", "circle_area_d", "circle_circ", "cube_vol", "cuboid_vol",
+                              "cyl_vol"])
+        tol = 0
+        if kind == "sq_area":
+            s = random.randint(5, 20)
+            correct, wrongs, unit = s * s, {"area_perimeter_mixup": [4 * s], "not_squared": [2 * s]}, "m²"
+            en = f"A square garden has sides of {s} m. Find its area in m²."
+            bn = f"একটি বর্গাকার বাগানের প্রতিটি বাহু {s} মিটার। এর ক্ষেত্রফল কত বর্গমিটার?"
+            f_en, f_bn = "Area of a square = side × side", "বর্গক্ষেত্রের ক্ষেত্রফল = বাহু × বাহু"
+            calc = [f"{s} × {s} = {correct}"]
+            dims = {"shape": "square", "s": f"{s} m"}
+        elif kind == "sq_perim":
+            s = random.randint(5, 25)
+            correct, wrongs, unit = 4 * s, {"area_perimeter_mixup": [s * s], "half_perimeter": [2 * s]}, "cm"
+            en = f"A square photo frame has sides of {s} cm. Find its perimeter in cm."
+            bn = f"একটি বর্গাকার ছবির ফ্রেমের প্রতিটি বাহু {s} সেমি। এর পরিসীমা কত সেমি?"
+            f_en, f_bn = "Perimeter of a square = 4 × side", "বর্গক্ষেত্রের পরিসীমা = ৪ × বাহু"
+            calc = [f"4 × {s} = {correct}"]
+            dims = {"shape": "square", "s": f"{s} cm"}
+        elif kind == "rect_area":
+            l, b = random.randint(6, 25), random.randint(3, 15)
+            correct, unit = l * b, "m²"
+            wrongs = {"area_perimeter_mixup": [2 * (l + b)], "half_perimeter": [l + b]}
+            en = f"A rectangular classroom floor is {l} m long and {b} m wide. Find its area in m²."
+            bn = f"একটি আয়তাকার ক্লাসঘরের মেঝে {l} মিটার লম্বা আর {b} মিটার চওড়া। ক্ষেত্রফল কত বর্গমিটার?"
+            f_en, f_bn = "Area of a rectangle = length × breadth", "আয়তক্ষেত্রের ক্ষেত্রফল = দৈর্ঘ্য × প্রস্থ"
+            calc = [f"{l} × {b} = {correct}"]
+            dims = {"shape": "rect", "l": f"{l} m", "b": f"{b} m"}
+        elif kind == "rect_perim":
+            l, b = random.randint(8, 40), random.randint(4, 20)
+            correct, unit = 2 * (l + b), "m"
+            wrongs = {"area_perimeter_mixup": [l * b], "half_perimeter": [l + b]}
+            en = (f"A rectangular field is {l} m long and {b} m wide. How many metres of fence are needed "
+                  f"to go all the way around it?")
+            bn = f"একটি আয়তাকার মাঠ {l} মিটার লম্বা আর {b} মিটার চওড়া। চারদিকে বেড়া দিতে কত মিটার লাগবে?"
+            f_en, f_bn = ("Perimeter of a rectangle = 2 × (length + breadth)",
+                          "আয়তক্ষেত্রের পরিসীমা = ২ × (দৈর্ঘ্য + প্রস্থ)")
+            calc = [f"2 × ({l} + {b}) = 2 × {l + b} = {correct}"]
+            dims = {"shape": "rect", "l": f"{l} m", "b": f"{b} m"}
+        elif kind == "tri_area":
+            b, h = random.randint(4, 24), random.randint(3, 20)
+            if (b * h) % 2:
+                continue
+            correct, unit = b * h // 2, "cm²"
+            wrongs = {"triangle_half": [b * h]}
+            en = f"A triangular flag has a base of {b} cm and a height of {h} cm. Find its area in cm²."
+            bn = f"একটি ত্রিভুজাকার পতাকার ভূমি {b} সেমি আর উচ্চতা {h} সেমি। এর ক্ষেত্রফল কত বর্গসেমি?"
+            f_en, f_bn = "Area of a triangle = ½ × base × height", "ত্রিভুজের ক্ষেত্রফল = ½ × ভূমি × উচ্চতা"
+            calc = [f"½ × {b} × {h} = {b * h} ÷ 2 = {correct}"]
+            dims = {"shape": "triangle", "b": f"{b} cm", "h": f"{h} cm"}
+        elif kind == "tri_perim":
+            p, q_, r = random.randint(5, 20), random.randint(5, 20), random.randint(5, 20)
+            if not (p + q_ > r and p + r > q_ and q_ + r > p):
+                continue
+            correct, unit, wrongs = p + q_ + r, "m", {"half_perimeter": [p + q_, q_ + r, p + r]}
+            en = f"A triangular park has sides of {p} m, {q_} m and {r} m. How long is the path all the way around it?"
+            bn = f"একটি ত্রিভুজাকার পার্কের তিনটি বাহু {p} মিটার, {q_} মিটার আর {r} মিটার। চারপাশের রাস্তা কত মিটার?"
+            f_en, f_bn = ("Perimeter of a triangle = side 1 + side 2 + side 3",
+                          "ত্রিভুজের পরিসীমা = তিনটি বাহুর যোগফল")
+            calc = [f"{p} + {q_} + {r} = {correct}"]
+            dims = {"shape": "triangle3", "a": f"{p} m", "b": f"{q_} m", "c": f"{r} m"}
+        elif kind == "circle_area_r":
+            r = random.choice([7, 14, 21])
+            correct, unit, tol = PI * r * r, "cm²", 0.01
+            wrongs = {"radius_diameter": [PI * 4 * r * r], "area_perimeter_mixup": [2 * PI * r],
+                      "not_squared": [PI * r]}
+            en = f"A round pizza has a radius of {r} cm. Find its area in cm². (Use π = 22/7)"
+            bn = f"একটি গোল পিৎজার ব্যাসার্ধ {r} সেমি। এর ক্ষেত্রফল কত বর্গসেমি? (π = 22/7 ধরো)"
+            f_en, f_bn = "Area of a circle = π × r × r", "বৃত্তের ক্ষেত্রফল = π × ব্যাসার্ধ × ব্যাসার্ধ"
+            calc = [f"22/7 × {r} × {r} = {fmt(PI * r * r)}"]
+            dims = {"shape": "circle", "r": f"r = {r} cm"}
+        elif kind == "circle_area_d":
+            d = random.choice([14, 28, 42])
+            r = d // 2
+            correct, unit, tol = PI * r * r, "m²", 0.01
+            wrongs = {"radius_diameter": [PI * d * d], "area_perimeter_mixup": [PI * d]}
+            en = f"A circular pond has a diameter of {d} m. Find its area in m². (Use π = 22/7)"
+            bn = f"একটি গোল পুকুরের ব্যাস {d} মিটার। এর ক্ষেত্রফল কত বর্গমিটার? (π = 22/7 ধরো)"
+            f_en, f_bn = ("Area of a circle = π × r × r, and r = diameter ÷ 2",
+                          "বৃত্তের ক্ষেত্রফল = π × r × r, আর r = ব্যাস ÷ ২")
+            calc = [f"r = {d} ÷ 2 = {r}", f"22/7 × {r} × {r} = {fmt(PI * r * r)}"]
+            dims = {"shape": "circle_d", "d": f"d = {d} m"}
+        elif kind == "circle_circ":
+            r = random.choice([7, 14, 21, 35])
+            correct, unit, tol = 2 * PI * r, "cm", 0.01
+            wrongs = {"area_perimeter_mixup": [PI * r * r], "radius_diameter": [PI * r, 4 * PI * r]}
+            en = (f"A bicycle wheel has a radius of {r} cm. How far does it roll in one full turn "
+                  f"(its circumference), in cm? (Use π = 22/7)")
+            bn = (f"একটি সাইকেলের চাকার ব্যাসার্ধ {r} সেমি। এক পাক ঘুরলে চাকা কত সেমি এগোয় (পরিধি)? "
+                  f"(π = 22/7 ধরো)")
+            f_en, f_bn = "Circumference = 2 × π × r", "পরিধি = ২ × π × ব্যাসার্ধ"
+            calc = [f"2 × 22/7 × {r} = {fmt(2 * PI * r)}"]
+            dims = {"shape": "circle", "r": f"r = {r} cm"}
+        elif kind == "cube_vol":
+            a = random.randint(3, 12)
+            correct, unit, wrongs = a ** 3, "cm³", {"not_squared": [3 * a, a * a]}
+            en = f"A cube-shaped box has edges of {a} cm. Find its volume in cm³."
+            bn = f"একটি ঘনক আকারের বাক্সের প্রতিটি ধার {a} সেমি। এর আয়তন কত ঘনসেমি?"
+            f_en, f_bn = "Volume of a cube = side × side × side", "ঘনকের আয়তন = ধার × ধার × ধার"
+            calc = [f"{a} × {a} × {a} = {a * a} × {a} = {correct}"]
+            dims = {"shape": "cube", "a": f"{a} cm"}
+        elif kind == "cuboid_vol":
+            l, b, h = random.randint(5, 20), random.randint(3, 12), random.randint(3, 15)
+            correct, unit, wrongs = l * b * h, "cm³", {}
+            en = f"A fish tank is {l} cm long, {b} cm wide and {h} cm high. Find its volume in cm³."
+            bn = f"একটি মাছের ট্যাঙ্ক {l} সেমি লম্বা, {b} সেমি চওড়া আর {h} সেমি উঁচু। এর আয়তন কত ঘনসেমি?"
+            f_en, f_bn = ("Volume of a cuboid = length × breadth × height",
+                          "আয়তঘনের আয়তন = দৈর্ঘ্য × প্রস্থ × উচ্চতা")
+            calc = [f"{l} × {b} × {h} = {l * b} × {h} = {correct}"]
+            dims = {"shape": "cuboid", "l": f"{l} cm", "b": f"{b} cm", "h": f"{h} cm"}
+        else:  # cyl_vol
+            r, h = random.choice([7, 14]), random.randint(2, 10)
+            correct, unit, tol = PI * r * r * h, "m³", 0.01
+            wrongs = {"not_squared": [PI * 2 * r * h], "radius_diameter": [PI * 4 * r * r * h]}
+            en = (f"A water tank is a cylinder with a radius of {r} m and a height of {h} m. "
+                  f"Find its volume in m³. (Use π = 22/7)")
+            bn = (f"একটি চোঙাকার জলের ট্যাঙ্কের ব্যাসার্ধ {r} মিটার আর উচ্চতা {h} মিটার। "
+                  f"এর আয়তন কত ঘনমিটার? (π = 22/7 ধরো)")
+            f_en, f_bn = ("Volume of a cylinder = π × r × r × height",
+                          "চোঙের আয়তন = π × ব্যাসার্ধ × ব্যাসার্ধ × উচ্চতা")
+            calc = [f"22/7 × {r} × {r} × {h} = {fmt(PI * r * r * h)}"]
+            dims = {"shape": "cylinder", "r": f"r = {r} m", "h": f"{h} m"}
+        correct = Fraction(correct)
+        wrongs = {k: [Fraction(v) for v in vs] for k, vs in wrongs.items()}
+        if distinct(correct, wrongs, tol):
+            return {"kind": "geo", "topic": "geo", "text_en": en, "text_bn": bn, "correct": correct,
+                    "wrongs": wrongs, "tol": tol, "unit": unit,
+                    "data": {"sub": kind, "f_en": f_en, "f_bn": f_bn, "calc": calc, "dims": dims}}
+
+
+def make_question(topic, target=None):
+    if topic.startswith("w_"):
+        q = whole_question(topic)
+    elif topic == "mix":
+        q = mix_question()
+    elif topic == "geo":
+        for _ in range(200):     # when targeting, pick a shape problem where that mistake can show up
+            q = geo_question()
+            if not target or target in q["wrongs"]:
+                break
+    else:
+        q = frac_question(topic)
+    q["level"] = level_of_topic(topic)
+    q["target"] = target
+    return q
 
 
 def next_question():
-    """Plan the next question: practise the oldest open mistake first, else a random topic."""
-    chosen = st.session_state.get("topics") or list(TOPICS)
-    open_codes = st.session_state.get("open", [])
-    if open_codes:
-        target = open_codes[0]
-        options = [tp for tp in MISCONCEPTIONS[target]["topics"] if tp in chosen] \
-            or MISCONCEPTIONS[target]["topics"]
-        return make_question(random.choice(options), target)
-    return make_question(random.choice(chosen))
+    """Plan the next question: in the chosen level, practise the oldest open mistake first."""
+    level = st.session_state.get("level", 1)
+    topics = LEVELS[level]["topics"]
+    for code in st.session_state.get("open", []):
+        options = [tp for tp in MISCONCEPTIONS[code]["topics"] if tp in topics]
+        if options:
+            return make_question(random.choice(options), code)
+    return make_question(random.choice(topics))
 
 
 def question_text(q):
-    return f"{q['a']}/{q['b']} {TOPICS[q['topic']]['symbol']} {q['c']}/{q['d']}"
+    if q["kind"] == "geo":
+        return q["text_" + lang()]
+    return q["expr"]
+
+
+def question_text_en(q):
+    return q["text_en"] if q["kind"] == "geo" else q["expr"]
 
 
 def parse_answer(text):
+    raw = text.strip().replace(" ", "").replace("−", "-").replace(",", "")
     try:
-        return Fraction(text.replace(" ", "").replace("−", "-"))
+        return Fraction(raw)
     except (ValueError, ZeroDivisionError):
+        m = re.search(r"-?\d+(?:\.\d+)?(?:/\d+)?", raw)     # "154cm²" -> 154
+        if m:
+            try:
+                return Fraction(m.group(0))
+            except (ValueError, ZeroDivisionError):
+                return None
         return None
 
 
+def is_correct(q, answer):
+    return close(answer, q["correct"], q["tol"])
+
+
 def diagnose(q, answer):
-    for code, values in wrong_answers(q["topic"], q["a"], q["b"], q["c"], q["d"]).items():
-        if answer in values:
+    for code, values in q["wrongs"].items():
+        if any(close(answer, v, q["tol"]) for v in values):
             return code
     return None
 
@@ -635,9 +1162,132 @@ def bars_image(rows):
             f'style="width:100%;max-width:{width}px;margin:6px 0 10px 0;">')
 
 
-def show_solution(q, yours=None):
+def svg_img(svg, max_w=320):
+    b64 = base64.b64encode(svg.encode("utf-8")).decode()
+    return (f'<img src="data:image/svg+xml;base64,{b64}" '
+            f'style="width:100%;max-width:{max_w}px;display:block;margin:4px auto 8px auto;">')
+
+
+def shape_svg(dims):
+    """A labelled drawing of the shape in a Level 4 word problem."""
+    F, S = "#d1fae5", "#059669"            # fill and stroke
+    lab = 'font-family="Poppins, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#065f46"'
+    sh = dims["shape"]
+    p = [f'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" viewBox="0 0 300 200">']
+    if sh == "square":
+        p += [f'<rect x="80" y="25" width="140" height="140" rx="4" fill="{F}" stroke="{S}" stroke-width="3"/>',
+              f'<text x="150" y="190" text-anchor="middle" {lab}>{dims["s"]}</text>',
+              f'<text x="228" y="100" {lab}>{dims["s"]}</text>']
+    elif sh == "rect":
+        p += [f'<rect x="40" y="40" width="200" height="110" rx="4" fill="{F}" stroke="{S}" stroke-width="3"/>',
+              f'<text x="140" y="178" text-anchor="middle" {lab}>{dims["l"]}</text>',
+              f'<text x="248" y="100" {lab}>{dims["b"]}</text>']
+    elif sh == "triangle":
+        p += [f'<polygon points="40,165 260,165 150,25" fill="{F}" stroke="{S}" stroke-width="3"/>',
+              f'<line x1="150" y1="25" x2="150" y2="165" stroke="{S}" stroke-width="2" stroke-dasharray="6,5"/>',
+              f'<rect x="150" y="153" width="12" height="12" fill="none" stroke="{S}" stroke-width="2"/>',
+              f'<text x="150" y="190" text-anchor="middle" {lab}>{dims["b"]}</text>',
+              f'<text x="158" y="105" {lab}>{dims["h"]}</text>']
+    elif sh == "triangle3":
+        p += [f'<polygon points="40,165 260,165 110,35" fill="{F}" stroke="{S}" stroke-width="3"/>',
+              f'<text x="150" y="190" text-anchor="middle" {lab}>{dims["b"]}</text>',
+              f'<text x="22" y="98" {lab}>{dims["a"]}</text>',
+              f'<text x="196" y="92" {lab}>{dims["c"]}</text>']
+    elif sh in ("circle", "circle_d"):
+        p += [f'<circle cx="150" cy="100" r="78" fill="{F}" stroke="{S}" stroke-width="3"/>',
+              f'<circle cx="150" cy="100" r="4" fill="{S}"/>']
+        if sh == "circle":
+            p += [f'<line x1="150" y1="100" x2="228" y2="100" stroke="{S}" stroke-width="3"/>',
+                  f'<text x="190" y="90" text-anchor="middle" {lab}>{dims["r"]}</text>']
+        else:
+            p += [f'<line x1="72" y1="100" x2="228" y2="100" stroke="{S}" stroke-width="3"/>',
+                  f'<text x="150" y="90" text-anchor="middle" {lab}>{dims["d"]}</text>']
+    elif sh == "cube":
+        p += [f'<polygon points="80,70 180,70 180,170 80,170" fill="{F}" stroke="{S}" stroke-width="3"/>',
+              f'<polygon points="80,70 120,35 220,35 180,70" fill="#a7f3d0" stroke="{S}" stroke-width="3"/>',
+              f'<polygon points="180,70 220,35 220,135 180,170" fill="#6ee7b7" stroke="{S}" stroke-width="3"/>',
+              f'<text x="130" y="192" text-anchor="middle" {lab}>{dims["a"]}</text>']
+    elif sh == "cuboid":
+        p += [f'<polygon points="40,85 200,85 200,170 40,170" fill="{F}" stroke="{S}" stroke-width="3"/>',
+              f'<polygon points="40,85 85,45 245,45 200,85" fill="#a7f3d0" stroke="{S}" stroke-width="3"/>',
+              f'<polygon points="200,85 245,45 245,130 200,170" fill="#6ee7b7" stroke="{S}" stroke-width="3"/>',
+              f'<text x="120" y="192" text-anchor="middle" {lab}>{dims["l"]}</text>',
+              f'<text x="8" y="132" {lab}>{dims["h"]}</text>',
+              f'<text x="236" y="160" {lab}>{dims["b"]}</text>']
+    elif sh == "cylinder":
+        p += [f'<path d="M80,45 L80,160 A70,18 0 0,0 220,160 L220,45" fill="{F}" stroke="{S}" stroke-width="3"/>',
+              f'<ellipse cx="150" cy="45" rx="70" ry="18" fill="#a7f3d0" stroke="{S}" stroke-width="3"/>',
+              f'<line x1="150" y1="45" x2="220" y2="45" stroke="{S}" stroke-width="2.5"/>',
+              f'<text x="186" y="78" text-anchor="middle" {lab}>{dims["r"]}</text>',
+              f'<text x="228" y="108" {lab}>{dims["h"]}</text>']
+    p.append("</svg>")
+    return svg_img("".join(p))
+
+
+def column_html(top, bottom, op, result, marks=None):
+    """Column layout like in a copybook, with carries/borrows shown in small red digits on top."""
+    w = max(len(str(top)), len(str(bottom)), len(str(result))) + 1
+    def row(txt):
+        return "".join(f"<td>{ch}</td>" for ch in str(txt).rjust(w))
+    marks_row = "".join(f"<td class='mk'>{m}</td>" for m in (marks or [""] * w))
+    bottom_row = f"<td>{op}</td>" + "".join(f"<td>{ch}</td>" for ch in str(bottom).rjust(w - 1))
+    return (f"<table class='colcalc'><tr>{marks_row}</tr><tr>{row(top)}</tr>"
+            f"<tr>{bottom_row}</tr><tr class='res'>{row(result)}</tr></table>")
+
+
+def show_whole_solution(q):
+    a, b, ans = q["data"]["a"], q["data"]["b"], int(q["correct"])
+    places = [t("ones"), t("tens"), t("hundreds"), t("thousands")]
+    if q["topic"] == "w_add":
+        w = max(len(str(a)), len(str(b)))
+        da, db = digits(a, w)[::-1], digits(b, w)[::-1]
+        carry, lines, marks = 0, [], []
+        for i in range(w):
+            s_ = da[i] + db[i] + carry
+            extra = f" + {carry} ({t('carried')})" if carry else ""
+            line = f"**{places[i]}:** {da[i]} + {db[i]}{extra} = {s_} → {t('write')} **{s_ % 10}**"
+            if s_ >= 10:
+                line += f", {t('carry')} **1**"
+            lines.append(line)
+            marks.append("1" if carry else "")
+            carry = s_ // 10
+        width = max(len(str(a)), len(str(b)), len(str(ans))) + 1
+        mk = [""] * width
+        for i, m in enumerate(marks):
+            mk[width - 1 - i] = m
+        st.markdown(column_html(a, b, "+", ans, mk), unsafe_allow_html=True)
+        for line in lines:
+            st.markdown(line)
+    elif q["topic"] == "w_sub":
+        w = len(str(a))
+        da, db = digits(a, w)[::-1], digits(b, w)[::-1]
+        borrow, lines = 0, []
+        for i in range(w):
+            top = da[i] - borrow
+            if top < db[i]:
+                lines.append(f"**{places[i]}:** {top} < {db[i]} → {t('borrow')} → "
+                             f"{top + 10} − {db[i]} = **{top + 10 - db[i]}**")
+                borrow = 1
+            else:
+                lines.append(f"**{places[i]}:** {top} − {db[i]} = **{top - db[i]}**")
+                borrow = 0
+        st.markdown(column_html(a, b, "−", ans), unsafe_allow_html=True)
+        for line in lines:
+            st.markdown(line)
+    elif q["topic"] == "w_mul":
+        st.markdown(t("mul_groups", a=a, b=b))
+        st.markdown("  \n".join(f"{'**' if k == b else ''}{a} × {k} = {a * k}{'**' if k == b else ''}"
+                                for k in range(max(1, b - 2), b + 3)))
+    else:
+        st.markdown(t("div_check", a=a, b=b, c=ans))
+        st.markdown("  \n".join(f"{'**' if k == ans else ''}{b} × {k} = {b * k}{'**' if k == ans else ''}"
+                                for k in range(max(1, ans - 2), ans + 3)))
+
+
+def show_frac_solution(q, yours=None):
     """Step-by-step solution with fraction bars, in the current language."""
-    a, b, c, d, ans = q["a"], q["b"], q["c"], q["d"], q["correct"]
+    a, b, c, d = (q["data"][k] for k in "abcd")
+    ans = q["correct"]
     if q["topic"] in ("add", "sub"):
         L = lcm(b, d)
         x, y = a * L // b, c * L // d
@@ -651,19 +1301,54 @@ def show_solution(q, yours=None):
         verb = t("verb_add") if q["topic"] == "add" else t("verb_sub")
         st.markdown(t("step_combine", verb=verb, x=x, op=op, y=y, z=z, L=L))
         if (z, L) != (ans.numerator, ans.denominator):
-            st.markdown(t("step_simplify", z=z, L=L, ans=ans))
+            st.markdown(t("step_simplify", z=z, L=L, ans=fmt(ans)))
         rows = [(f"{t('bar_answer')} {z}/{L}", z, L, GREEN)]
-    else:
+    elif q["topic"] == "mul":
         n, m = a * c, b * d
         st.markdown(t("step_mul1", a=a, c=c, n=n))
         st.markdown(t("step_mul2", b=b, d=d, m=m))
-        st.markdown(t("step_mul3", n=n, m=m, ans=ans))
+        st.markdown(t("step_mul3", n=n, m=m, ans=fmt(ans)))
         rows = [(f"{a}/{b}", a, b, INDIGO), (f"{c}/{d}", c, d, PINK),
-                (f"{t('bar_answer')} {ans}", ans.numerator, ans.denominator, GREEN)]
-    # Compare with the student's wrong answer, if it can be drawn
+                (f"{t('bar_answer')} {fmt(ans)}", ans.numerator, ans.denominator, GREEN)]
+    else:  # div
+        n, m = a * d, b * c
+        st.markdown(t("step_flip", c=c, d=d))
+        st.markdown(t("step_div_mul", a=a, b=b, c=c, d=d, n=n, m=m))
+        if (n, m) != (ans.numerator, ans.denominator):
+            st.markdown(t("step_div_simplify", n=n, m=m, ans=fmt(ans)))
+        rows = [(f"{a}/{b}", a, b, INDIGO), (f"{t('bar_answer')} {fmt(ans)}", ans.numerator,
+                                             ans.denominator, GREEN)] if ans <= 3 and ans.denominator <= 40 else []
     if yours is not None and yours != ans and 0 < yours <= 3 and yours.denominator <= 40:
-        rows.append((f"{t('bar_yours')} {yours}", yours.numerator, yours.denominator, AMBER))
-    st.markdown(bars_image(rows), unsafe_allow_html=True)
+        rows.append((f"{t('bar_yours')} {fmt(yours)}", yours.numerator, yours.denominator, AMBER))
+    if rows:
+        st.markdown(bars_image(rows), unsafe_allow_html=True)
+
+
+def show_mix_solution(q):
+    st.info(t("bodmas_card"), icon="🧠")
+    (what, e1, v1), (_, e2, v2) = q["data"]["steps"]
+    st.markdown(t("step_first", what=t(what), expr=e1, val=fmt(v1)))
+    st.markdown(t("step_next", expr=e2, val=fmt(v2)))
+
+
+def show_geo_solution(q):
+    d = q["data"]
+    st.markdown(f'<div class="formula">📐 <b>{t("formula")}:</b> {html.escape(d["f_" + lang()])}</div>',
+                unsafe_allow_html=True)
+    st.markdown(f"**{t('working')}:**  \n" + "  \n".join(d["calc"]))
+    st.markdown(f"**{t('answer_word')}: {fmt(q['correct'])} {q['unit']}**")
+
+
+def show_solution(q, yours=None):
+    if q["kind"] == "whole":
+        show_whole_solution(q)
+    elif q["kind"] == "frac":
+        show_frac_solution(q, yours)
+    elif q["kind"] == "mix":
+        show_mix_solution(q)
+    else:
+        show_geo_solution(q)
+
 
 # ---------------------------------------------------------------------------
 # Session logic
@@ -676,6 +1361,17 @@ def toast(msg):
 def show_toasts():
     for msg in st.session_state.pop("toasts", []):
         st.toast(msg)
+
+
+def completed_levels(mem):
+    """Levels this student has completed before, read back from Geniffy."""
+    done = set()
+    for m in mem.search("level progress completed level", limit=20):
+        source = getattr(m, "source", None)
+        txt = f"{getattr(source, 'title', '') or ''} {getattr(m, 'text', '') or ''}".lower()
+        if "complet" in txt:
+            done.update(int(n) for n in re.findall(r"level (\d)", txt) if int(n) in LEVELS)
+    return done
 
 
 def start_session(student, memory_on):
@@ -691,15 +1387,50 @@ def start_session(student, memory_on):
     st.session_state.briefing = ""
     st.session_state.open = []
     st.session_state.recalled = []
+    st.session_state.level_correct = {n: 0 for n in LEVELS}
+    st.session_state.levels_done = set()
+    st.session_state.level = 1
     if memory_on:
         mem = get_client().space(space_id_for(student))
         with st.spinner(t("reading")):
-            st.session_state.briefing = mem.briefing(cue="fractions practice: past mistakes and misconceptions")
+            st.session_state.briefing = mem.briefing(cue="maths practice: past mistakes, misconceptions and levels")
             st.session_state.open = open_misconceptions(mem)
+            st.session_state.levels_done = completed_levels(mem)
         st.session_state.recalled = list(st.session_state.open)
         n = len(st.session_state.open)
         toast(t("toast_recalled", n=n, name=student) if n else t("toast_fresh", name=student))
+        # Memory picks the starting level: where the oldest open mistake lives, else the next unfinished level
+        if st.session_state.open:
+            st.session_state.level = level_of_topic(MISCONCEPTIONS[st.session_state.open[0]]["topics"][0])
+        else:
+            st.session_state.level = next((n for n in LEVELS if n not in st.session_state.levels_done), 1)
     st.session_state.question = next_question()
+
+
+def set_level(n):
+    st.session_state.level = n
+    st.session_state.question = next_question()
+    st.session_state.feedback = None
+    st.session_state.last = None
+
+
+def level_progress(mem, student):
+    """Count correct answers per level; at LEVEL_GOAL the level is completed and saved to memory."""
+    level = st.session_state.question["level"]
+    st.session_state.level_correct[level] += 1
+    if st.session_state.level_correct[level] == LEVEL_GOAL and level not in st.session_state.levels_done:
+        st.session_state.levels_done.add(level)
+        st.session_state.xp += 30
+        toast(t("toast_level", n=level))
+        if mem:
+            today = date.today().isoformat()
+            save_memory(mem, f"Level progress: the student completed Level {level} ({LEVELS[level]['en']}) "
+                             f"of MistakeMate on {today} with {LEVEL_GOAL} correct answers.")
+            save_memory(get_client().space(BATCH_SPACE),
+                        f"[{student}] [L{level}] [level] On {today}, student {student} completed Level {level} "
+                        f"({LEVELS[level]['en']}).")
+        return True
+    return False
 
 
 def handle_answer(raw):
@@ -712,16 +1443,21 @@ def handle_answer(raw):
 
     st.session_state.last = {"q": q, "yours": answer}
     qtext = question_text(q)
+    qtext_en = question_text_en(q)
     target = q.get("target")
     mem = get_client().space(space_id_for(student)) if st.session_state.memory_on else None
     today = date.today().isoformat()
     topic_en = TOPICS[q["topic"]]["en"].lower()
+    unit = f" {q['unit']}" if q.get("unit") else ""
+    shown_q = q["expr"] if q["kind"] != "geo" else t("answer_word")
 
-    if answer == q["correct"]:
+    if is_correct(q, answer):
         st.session_state.score["right"] += 1
         st.session_state.xp += 10
         st.session_state.fire += 1
-        msg = t("correct", q=qtext, ans=q["correct"])
+        msg = t("correct", q=shown_q, ans=fmt(q["correct"]) + unit)
+        if level_progress(mem, student):
+            msg += "  \n" + t("level_complete_msg", n=q["level"])
         if target and target in st.session_state.open:
             st.session_state.streak[target] = st.session_state.streak.get(target, 0) + 1
             n = st.session_state.streak[target]
@@ -747,16 +1483,17 @@ def handle_answer(raw):
     if target:
         st.session_state.streak[target] = 0
     code = diagnose(q, answer)
-    head = t("not_quite", q=qtext, ans=q["correct"], yours=answer)
+    head = t("not_quite", q=shown_q, ans=fmt(q["correct"]) + unit, yours=fmt(answer) + unit)
     if code:
         info = MISCONCEPTIONS[code]
         if mem:
-            note = (f"Fractions attempt on {today} ({topic_en}): question {qtext}, the student answered "
-                    f"{answer} (correct answer {q['correct']}). {info['sentence']}")
+            note = (f"Maths attempt on {today} (Level {q['level']}, {topic_en}): question \"{qtext_en}\", "
+                    f"the student answered {fmt(answer)} (correct answer {fmt(q['correct'])}). {info['sentence']}")
             save_memory(mem, note, code)
             batch = get_client().space(BATCH_SPACE)
             save_memory(batch, f"[{student}] [{code}] [mistake] On {today}, student {student} answered "
-                               f"{qtext} = {answer} ({topic_en}). {info['sentence']}",
+                               f"\"{qtext_en}\" with {fmt(answer)} (Level {q['level']}, {topic_en}). "
+                               f"{info['sentence']}",
                         code, student=student, event="mistake")
             toast(t("toast_saved", name=student, m=mname(code)))
         st.session_state.streak[code] = 0
@@ -766,9 +1503,11 @@ def handle_answer(raw):
             "wrong", head + "  \n" + t("spotted", name=mname(code)) + " " + info["explain_" + lang()])
     else:
         if mem:
-            save_memory(mem, f"Fractions attempt on {today} ({topic_en}): question {qtext}, the student "
-                             f"answered {answer} (correct answer {q['correct']}). Unclassified slip.")
+            save_memory(mem, f"Maths attempt on {today} (Level {q['level']}, {topic_en}): question "
+                             f"\"{qtext_en}\", the student answered {fmt(answer)} "
+                             f"(correct answer {fmt(q['correct'])}). Unclassified slip.")
         st.session_state.feedback = ("wrong", head + " " + t("check_working"))
+
 
 # ---------------------------------------------------------------------------
 # UI
@@ -896,6 +1635,34 @@ table.rtable {border-collapse: collapse; width: 100%; font-family: 'Poppins', sa
 .bfill {background: linear-gradient(90deg, #f97316, #db2777); height: 100%; border-radius: 999px;}
 .bnum {font-weight: 800; color: #c2410c; text-align: right;}
 @media (max-width: 700px) {.brow {grid-template-columns: 1fr 60px 30px;}}
+.lvl {background: white; border-radius: 18px; padding: 14px 14px 10px 14px; min-height: 182px;
+      border: 2px solid #ede9fe; border-top: 6px solid var(--c); font-family: 'Poppins', sans-serif;
+      box-shadow: 0 4px 14px rgba(30, 27, 75, .06); transition: transform .15s ease; color: #1e1b4b;
+      margin-bottom: 8px;}
+.lvl:hover {transform: translateY(-3px);}
+.lvl.sel {border-color: var(--c); box-shadow: 0 10px 26px rgba(30, 27, 75, .16);}
+.lvtop {display: flex; justify-content: space-between; align-items: center;}
+.lvicon {font-size: 1.7rem;}
+.lvnum {font-size: .72rem; font-weight: 800; color: var(--c); text-transform: uppercase; letter-spacing: .6px;}
+.lvl b {display: block; margin-top: 4px; font-size: .98rem; line-height: 1.25;}
+.lvdesc {font-size: .76rem; color: #6b7280; margin: 2px 0 6px 0; min-height: 34px;}
+.stars {color: #f59e0b; font-size: 1rem; letter-spacing: 2px;}
+.fix {display: inline-block; background: #fee2e2; color: #b91c1c; border-radius: 999px; padding: 2px 9px;
+      font-size: .72rem; font-weight: 700; margin-top: 4px;}
+.lvdone {display: inline-block; background: #fef3c7; color: #92400e; border-radius: 999px; padding: 2px 9px;
+         font-size: .72rem; font-weight: 700; margin: 4px 4px 0 0;}
+.qcard {border-top: 6px solid var(--c, #6366f1) !important;}
+.qcard .q.word {font-size: 1.15rem; font-weight: 600; letter-spacing: 0; line-height: 1.55; margin-bottom: 6px;}
+.formula {background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 12px;
+          padding: 10px 14px; margin: 4px 0 10px 0; font-family: 'Poppins', sans-serif;}
+table.colcalc {border-collapse: collapse; margin: 4px 0 12px 0; font-family: 'Courier New', monospace;
+               font-size: 1.5rem; font-weight: 700; color: #1e1b4b; background: white; border-radius: 12px;}
+table.colcalc td {width: 30px; text-align: center; padding: 0 2px; border: none;}
+table.colcalc td.mk {font-size: .85rem; color: #dc2626; height: 16px;}
+table.colcalc tr.res td {border-top: 3px solid #1e1b4b; color: #059669;}
+.trophy {display: inline-block; background: #fef3c7; color: #92400e; border-radius: 999px; padding: 1px 7px;
+         font-size: .74rem; font-weight: 700; margin: 0 2px;}
+.rtable th .lv {font-size: .66rem; font-weight: 500; opacity: .85; margin-top: 2px;}
 @media (max-width: 700px) {.stats {grid-template-columns: repeat(2, 1fr);} .jgrid {grid-template-columns: 1fr;}}
 </style>
 """, unsafe_allow_html=True)
@@ -921,7 +1688,7 @@ def page_theme(section):
     st.markdown(f"""<style>
 .stApp, [data-testid="stAppViewContainer"] {{background: {PAGE_BG[section]} !important;}}
 [data-testid="stHeader"] {{background: transparent;}}
-.block-container {{max-width: 1280px; padding-left: 2rem; padding-right: 2rem;}}
+.block-container {{max-width: {1280 if section == "teacher" else 1080}px; padding-left: 2rem; padding-right: 2rem;}}
 </style>""", unsafe_allow_html=True)
 
 
@@ -964,7 +1731,7 @@ def render_progress(name):
     st.markdown(stats_html([
         (t("m_open"), sum(1 for s in summary.values() if s["open"]), "#ef4444"),
         (t("m_mastered"), len(done_codes), "#10b981"),
-        (t("badges"), len(done_codes), "#f59e0b"),
+        (t("levels_stat"), len(completed_levels(mem)), "#f59e0b"),
         (t("r_total"), sum(s["times"] for s in summary.values()), "#6366f1"),
     ]), unsafe_allow_html=True)
 
@@ -1017,12 +1784,19 @@ def render_progress(name):
     st.markdown(f'<div class="tl">{"".join(items)}</div>', unsafe_allow_html=True)
 
 
+def used_codes(rows):
+    """Only the misconceptions that at least one student has made, in level order."""
+    return [c for c in MISCONCEPTIONS if any(r["cells"][c]["status"] != "none" for r in rows)]
+
+
 def report_table_html(rows):
-    head = "".join(f"<th>{html.escape(short(c))}</th>" for c in MISCONCEPTIONS)
+    codes = used_codes(rows)
+    head = "".join(f"<th>{html.escape(short(c))}<div class='lv'>{t('level')} "
+                   f"{level_of_topic(MISCONCEPTIONS[c]['topics'][0])}</div></th>" for c in codes)
     body = []
     for r in rows:
         cells = []
-        for c in MISCONCEPTIONS:
+        for c in codes:
             cell = r["cells"][c]
             if cell["status"] == "open":
                 cells.append(f'<td><span class="pill p-open">❌ ×{cell["n"]}</span></td>')
@@ -1035,23 +1809,27 @@ def report_table_html(rows):
             f'<tr><td><span class="mini-av">{html.escape(initials(r["name"]))}</span>{html.escape(r["name"])}</td>'
             + "".join(cells)
             + f'<td><span class="num red">{r["open"]}</span></td>'
-            f'<td><span class="num green">{r["done"]}</span></td><td>{html.escape(last)}</td></tr>')
+            f'<td><span class="num green">{r["done"]}</span></td>'
+            f'<td>{"".join(f"<span class=trophy>🏆{n}</span>" for n in sorted(r["levels"])) or "—"}</td>'
+            f'<td>{html.escape(last)}</td></tr>')
     return (f'<div class="rwrap"><table class="rtable"><thead><tr><th>{t("r_student")}</th>{head}'
-            f'<th>{t("r_open")}</th><th>{t("r_mastered")}</th><th>{t("r_last")}</th></tr></thead>'
-            f'<tbody>{"".join(body)}</tbody></table></div>')
+            f'<th>{t("r_open")}</th><th>{t("r_mastered")}</th><th>{t("levels_col")}</th>'
+            f'<th>{t("r_last")}</th></tr></thead><tbody>{"".join(body)}</tbody></table></div>')
 
 
 def report_csv(rows):
     out = io.StringIO()
     w = csv.writer(out)
-    w.writerow(["Student"] + [SHORT[c][0] for c in MISCONCEPTIONS] + ["Open", "Mastered", "Last active"])
+    codes = used_codes(rows)
+    w.writerow(["Student"] + [SHORT[c][0] for c in codes] + ["Open", "Mastered", "Levels done", "Last active"])
     for r in rows:
         status = []
-        for c in MISCONCEPTIONS:
+        for c in codes:
             cell = r["cells"][c]
             status.append(f"still making it (x{cell['n']})" if cell["status"] == "open"
                           else "mastered" if cell["status"] == "done" else "")
-        w.writerow([r["name"]] + status + [r["open"], r["done"], r["last"][:10]])
+        w.writerow([r["name"]] + status + [r["open"], r["done"], " ".join(f"L{n}" for n in sorted(r["levels"])),
+                                           r["last"][:10]])
     return out.getvalue().encode("utf-8-sig")   # utf-8-sig so Excel shows Bengali names correctly
 
 
@@ -1129,8 +1907,8 @@ if view == "teacher":
                            mime="text/csv")
 
         st.subheader("📊 " + t("count_open"))
-        counts = {c: sum(1 for r in rows if r["cells"][c]["status"] == "open") for c in MISCONCEPTIONS}
-        top = max(counts.values()) or 1
+        counts = {c: sum(1 for r in rows if r["cells"][c]["status"] == "open") for c in used_codes(rows)}
+        top = max(counts.values(), default=0) or 1
         bars = "".join(
             f'<div class="brow"><div class="bname">{html.escape(mname(c))}</div>'
             f'<div class="btrack"><div class="bfill" style="width:{n / top * 100:.0f}%"></div></div>'
@@ -1170,14 +1948,21 @@ if c_btn.button(t("start"), type="primary", disabled=not name.strip(), width="st
     start_session(name.strip(), memory_on)
 show_toasts()
 
+if "student" in st.session_state and "level_correct" not in st.session_state:
+    del st.session_state["student"]          # a session from an older version of the app: start fresh
+
 if "student" not in st.session_state:
     # Landing page
+    level_chips = "".join(f'<span class="step" style="background:{lv["colour"]}1a;color:{lv["colour"]}">'
+                          f'{lv["icon"]} {t("level")} {n} · {lv[lang()]}</span>' for n, lv in LEVELS.items())
     st.markdown(f"""
 <div class="cards">
   <div class="card"><div class="ic">🔍</div><b>{t('feat1_t')}</b><span>{t('feat1_d')}</span></div>
   <div class="card"><div class="ic">🧠</div><b>{t('feat2_t')}</b><span>{t('feat2_d')}</span></div>
   <div class="card"><div class="ic">🏅</div><b>{t('feat3_t')}</b><span>{t('feat3_d')}</span></div>
 </div>
+<h4>{t('level_strip')}</h4>
+<div class="steps">{level_chips}</div>
 <h4>{t('how')}</h4>
 <div class="steps">
   <span class="step">1 · {t('how1')}</span><span class="arrow">→</span>
@@ -1193,15 +1978,35 @@ if not st.session_state.memory_on:
     st.warning(t("memory_off"))
 
 # Student header + score bar
-st.markdown(f'<span class="avatar">{initials(st.session_state.student)}</span>'
-            f'<span class="who">{st.session_state.student}</span>', unsafe_allow_html=True)
+st.markdown(f'<span class="avatar">{html.escape(initials(st.session_state.student))}</span>'
+            f'<span class="who">{html.escape(st.session_state.student)}</span>', unsafe_allow_html=True)
 st.write("")
 s = st.session_state.score
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("⭐ " + t("xp"), st.session_state.xp)
 c2.metric("🔥 " + t("fire"), st.session_state.fire)
 c3.metric("✅ " + t("m_right"), s["right"])
-c4.metric("🎯 " + t("m_open"), len(st.session_state.open))
+c4.metric("🏆 " + t("levels_stat"), len(st.session_state.levels_done))
+
+# Level picker - the "to fix" counts come from the student's memory
+st.markdown(f"#### 🗺️ {t('choose_level')}")
+open_by_level = {n: [c for c in st.session_state.open
+                     if any(tp in LEVELS[n]["topics"] for tp in MISCONCEPTIONS[c]["topics"])] for n in LEVELS}
+cols = st.columns(4)
+for n, lv in LEVELS.items():
+    sel = st.session_state.level == n
+    k = min(st.session_state.level_correct[n], LEVEL_GOAL)
+    stars = "★" * k + "☆" * (LEVEL_GOAL - k)
+    fix = (f'<span class="fix">🎯 {t("to_fix", n=len(open_by_level[n]))}</span>'
+           if open_by_level[n] else "")
+    trophy = f'<span class="lvdone">🏆 {t("level_done")}</span>' if n in st.session_state.levels_done else ""
+    with cols[n - 1]:
+        st.markdown(f"""<div class="lvl {'sel' if sel else ''}" style="--c:{lv['colour']}">
+<div class="lvtop"><span class="lvicon">{lv['icon']}</span><span class="lvnum">{t('level')} {n}</span></div>
+<b>{lv[lang()]}</b><div class="lvdesc">{lv['desc_' + lang()]}</div>
+<div class="stars">{stars}</div>{trophy}{fix}</div>""", unsafe_allow_html=True)
+        st.button(t("current_btn") if sel else t("practise_btn"), key=f"lvl{n}", width="stretch",
+                  type="primary" if sel else "secondary", on_click=set_level, args=(n,))
 
 # Session plan, built from memory
 with st.container(border=True):
@@ -1211,9 +2016,10 @@ with st.container(border=True):
         st.write(t("struggled") if any(c in recalled for c in st.session_state.open) else t("to_work"))
         for code in st.session_state.open:
             n = st.session_state.streak.get(code, 0)
-            topics = ", ".join(TOPICS[tp][lang()] for tp in MISCONCEPTIONS[code]["topics"])
+            lvl = level_of_topic(MISCONCEPTIONS[code]["topics"][0])
             tag = t("from_memory") if code in recalled else t("new_today")
-            st.markdown(f"🎯 **{mname(code)}**  ·  {topics}  `{tag}`")
+            hint = "" if lvl == st.session_state.level else f" · ➡️ {t('switch_hint', n=lvl)}"
+            st.markdown(f"🎯 **{mname(code)}** · {LEVELS[lvl]['icon']} {t('level')} {lvl}  `{tag}`{hint}")
             st.progress(n / MASTERY_STREAK, text=f"{n}/{MASTERY_STREAK}")
         st.caption(t("practise"))
     elif st.session_state.mastered_now:
@@ -1231,16 +2037,25 @@ with st.container(border=True):
 
 # Question card
 q = st.session_state.question
-meta = TOPICS[q["topic"]][lang()]
+lv = LEVELS[q["level"]]
+meta = f'{lv["icon"]} {t("level")} {q["level"]} · {TOPICS[q["topic"]][lang()]}'
 if q.get("target"):
     meta += f'<span class="target">{t("targeting", name=mname(q["target"]))}</span>'
-st.markdown(f'<div class="qcard"><div class="meta">{meta}</div>'
-            f'<div class="q">{question_text(q)} = ?</div></div>', unsafe_allow_html=True)
+if q["kind"] == "geo":
+    body = (f'<div class="q word">{html.escape(question_text(q))}</div>'
+            f'{shape_svg(q["data"]["dims"])}')
+else:
+    body = f'<div class="q">{html.escape(question_text(q))} = ?</div>'
+st.markdown(f'<div class="qcard" style="--c:{lv["colour"]}"><div class="meta">{meta}</div>{body}</div>',
+            unsafe_allow_html=True)
 
 answered = st.session_state.feedback is not None and st.session_state.feedback[0] != "warn"
 if not answered:
+    label = t("your_answer") if q["kind"] in ("frac", "mix") else t("answer_num")
+    if q.get("unit"):
+        label += f"  ·  {q['unit']}"
     with st.form("answer_form", clear_on_submit=True):
-        raw = st.text_input(t("your_answer"))
+        raw = st.text_input(label)
         submitted = st.form_submit_button(t("check"), type="primary", width="stretch")
     if submitted and raw.strip():
         handle_answer(raw)

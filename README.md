@@ -1,80 +1,81 @@
-# MistakeMate 🧠 — a fractions tutor that remembers your mistakes
+# MistakeMate 🧠 — a maths tutor that remembers your mistakes
 
 **Studio1 Buildathon 2026 · PS-03: Adaptive Tutoring from Past Mistakes · Path 1 (Geniffy inside a product)**
 
 ## The problem
 Students preparing for Bengal board and national exams make the same mistakes for months.
 Practice apps track **scores**, not **misunderstandings**, so a student who adds the denominators in
-`1/2 + 1/3 = 2/5` just sees "wrong" again and again. Teachers with batches of 60+ students can't
-follow every student's gaps.
+`1/2 + 1/3 = 2/5`, or forgets the ½ in the area of a triangle, just sees "wrong" again and again.
+Teachers with batches of 60+ students can't follow every student's gaps.
 
-**Who it's for:** a school student practising fractions (class 5–8, or anyone revising basics), and
-their teacher who wants to see the common mistakes across a batch.
+**Who it's for:** school students (class 4–9) practising maths, and their teachers who want to see
+the common mistakes across a batch.
+
+## A structured course in 4 levels
+| Level | Name | Questions | Mistakes it spots |
+|---|---|---|---|
+| 1 🔢 | Number Basics | + − × ÷ with whole numbers | forgetting to carry, not borrowing, times-table slips, wrong operation |
+| 2 🍕 | Fraction Basics | add, subtract, multiply, divide fractions | adding denominators, keeping one denominator, numerators not scaled, cross-multiplying, keeping the denominator in ×, dividing without flipping, flipping the wrong fraction |
+| 3 🧩 | Mixed Fractions | two operations, e.g. `1/2 + 1/3 × 3/4`, `(1/2 + 1/3) × 3/4` | ignoring BODMAS, ignoring brackets |
+| 4 📐 | Shapes & Word Problems | area, perimeter and volume of squares, rectangles, triangles, circles, cubes, cuboids, cylinders | mixing up area and perimeter, forgetting the ½ in a triangle, radius vs diameter, forgetting to square or cube, adding only two sides |
+
+18 misconceptions in total. Questions are generated so that every misconception produces a different
+answer, which lets the tutor tell them apart reliably — no AI guessing needed for diagnosis.
 
 ## What MistakeMate does
-1. **Spots the misconception, not just the wrong answer.** It knows 5 common fraction mistakes and
-   recognises each one from the answer the student types (for example, `2/5` for `1/2 + 1/3` means
-   "added the denominators").
-2. **Shows a visual, step-by-step solution.** Coloured fraction bars show the pieces being converted
-   to a common denominator and combined, with the student's wrong answer drawn next to the right one.
+1. **Spots the misconception, not just the wrong answer** — on every level.
+2. **Shows the method, step by step:** column sums with carries and borrows (Level 1), coloured
+   fraction bars (Level 2), BODMAS steps (Level 3), and for word problems a drawn diagram of the shape,
+   the formula and the full working (Level 4).
 3. **Remembers it with Geniffy.** Every misconception is saved to that student's own memory space
    (a "💾 Saved to memory" pop-up shows it happening).
-4. **Plans the next session around it.** Days later, the tutor reads the student's memory, shows
-   "Last time you struggled with… 🧠 from memory", and picks questions — even the topic — that target
-   that exact mistake.
-5. **Retires the mistake once it's mastered.** After 2 correct answers in a row, the memory is
-   corrected to "MASTERED" with `correct()`, the mistake stops coming back (the earlier note stays in
-   Geniffy's history), and the student earns a badge such as 🛡️ *Denominator Defender*.
-6. **My progress page.** Shows each mistake as "still practising" or "mastered", badges earned, and
-   the full memory timeline from Geniffy — including the old notes that `correct()` replaced.
-7. **Teacher view.** A class report built from a shared batch memory: one row per student, one column
-   per misconception (❌ still making it ×n · ✅ mastered · — never made it), a "needs attention" list,
-   the most common mistakes, an AI summary from Geniffy, a CSV download for Excel, and each student's
-   full report one click away.
-8. **Bengali and English**, switchable at any time. XP points and a 🔥 streak keep practice fun.
+4. **Plans the next session around it.** When the student comes back, the tutor reads their memory,
+   shows "Last time you struggled with… 🧠 from memory", **opens the level where that mistake lives**,
+   marks each level card with "🎯 2 to fix", and picks questions that target that exact mistake.
+5. **Retires the mistake once it's mastered.** After 2 correct answers in a row the memory is corrected
+   to "MASTERED" with `correct()`, the mistake stops coming back (the earlier note stays in Geniffy's
+   history), and the student earns a badge such as 🛡️ *Denominator Defender* or 🔺 *Triangle Pro*.
+6. **Levels are remembered too.** 5 correct answers complete a level; the 🏆 is saved to memory and shows
+   on the level card in every later session.
+7. **My progress page:** stats, badges, a mistake-journey card per misconception and the full memory
+   timeline from Geniffy — including the old notes that `correct()` replaced.
+8. **Teacher view:** a class report built from a shared batch memory — one row per student, one column
+   per misconception (❌ still making it ×n · ✅ mastered · — never made it), levels completed, a
+   "needs attention" list, the most common mistakes, an AI summary from Geniffy, a CSV download for
+   Excel, and each student's full report one click away.
+9. **Bengali and English**, switchable at any time. XP, a 🔥 streak, stars and badges keep practice fun.
 
 **Memory ON vs OFF:** a toggle in the sidebar turns Geniffy off. With memory off, the tutor knows
-nothing about past sessions and can't target the student's mistakes — the key moment fails.
+nothing about past sessions: it can't pick the level, mark mistakes to fix, or target them — the key
+moment fails.
 
 ## Where and how Geniffy is used
 All Geniffy code is in [`app.py`](app.py).
 
 | What | Geniffy call | Where in the code |
 |---|---|---|
-| Connect with the API key from `.env` | `Geniffy()` | [`get_client()`](app.py#L343-L345) |
-| One private memory space per student | `client.space("student_<name>")` | [`space_id_for()`](app.py#L348-L350), [`start_session()`](app.py#L695) |
-| Save each wrong answer **with the misconception behind it** and the date | `memories.add(text, labels=...)` | [`save_memory()`](app.py#L353-L360), called from [`handle_answer()`](app.py#L753-L760) |
-| Recap of the student's past at the start of every session | `briefing(cue=...)` | [`start_session()`](app.py#L697) |
-| Find which mistakes are still open, to plan the session | `search(...)` | [`misconception_memories()`](app.py#L376-L386), [`open_misconceptions()`](app.py#L389-L397) |
-| Retire a mastered mistake, keeping the earlier note in history | `memories.correct(id, new_text)` | [`retire_misconception()`](app.py#L400-L418) |
-| "My progress" page: mistake journey + memory timeline, including notes replaced by `correct()` | `search(...)` | [`student_progress()`](app.py#L431-L447), [`render_progress()`](app.py#L937-L1017) |
-| Teacher's class report: one row per student, one column per misconception | shared `client.space("batch_aot_2026")` + `search(...)` | [`batch_records()`](app.py#L450-L487), [`class_report()`](app.py#L490-L520) |
-| Teacher's AI summary of the whole batch | `ask(...)` | [teacher view](app.py#L1081-L1150) |
-
-The tutor's decisions come from memory: the plan ("Today's plan"), the target mistake, and the topic
-of the next question are all chosen from what Geniffy returns.
+| Connect with the API key from `.env` | `Geniffy()` | [`get_client()`](app.py#L570-L572) |
+| One private memory space per student | `client.space("student_<name>")` | [`space_id_for()`](app.py#L575-L577), [`start_session()`](app.py#L1394) |
+| Save each wrong answer **with the misconception behind it** and the date | `memories.add(text, labels=...)` | [`save_memory()`](app.py#L580-L587), called from [`handle_answer()`](app.py#L1489-L1498) |
+| Recap of the student's past at the start of every session | `briefing(cue=...)` | [`start_session()`](app.py#L1396) |
+| Find which mistakes are still open, to choose the level and plan the session | `search(...)` | [`misconception_memories()`](app.py#L603-L613), [`open_misconceptions()`](app.py#L616-L624) |
+| Retire a mastered mistake, keeping the earlier note in history | `memories.correct(id, new_text)` | [`retire_misconception()`](app.py#L627-L645) |
+| Save and recall completed levels | `memories.add(...)` + `search(...)` | [`level_progress()`](app.py#L1417-L1433), [`completed_levels()`](app.py#L1366-L1374) |
+| "My progress" page: mistake journey + memory timeline, including notes replaced by `correct()` | `search(...)` | [`student_progress()`](app.py#L658-L673), [`render_progress()`](app.py#L1704-L1784) |
+| Teacher's class report: one row per student, one column per misconception | shared `client.space("batch_aot_2026")` + `search(...)` | [`batch_records()`](app.py#L676-L719), [`class_report()`](app.py#L722-L756) |
+| Teacher's AI summary of the whole batch | `ask(...)` | [teacher view](app.py#L1859-L1928) |
 
 ## Demo flow (the save-and-return moment)
-1. Start a session as **Riya**. Answer `1/2 + 1/3` with `2/5`.
-   → "Mistake spotted: Adding/subtracting the denominators" — saved to Geniffy.
-2. Close the page. Come back later, start a session as **Riya** again.
-   → "Last time you struggled with: 🎯 Adding/subtracting the denominators". The questions now target it.
-3. Answer 2 questions correctly → 🎈 "Mistake retired — mastered!" (`memories.correct`).
-4. Turn **memory OFF** and start again → the tutor remembers nothing.
-5. Open **My progress** → Riya's mistake shows as "Mastered", with the old note kept in the timeline.
-6. Open the **Teacher** view → the class report shows Riya's mistake as ✅ Mastered.
-
-## Mistakes it can spot
-| Topic | Misconception | Example |
-|---|---|---|
-| Add / subtract | Adding/subtracting the denominators | `1/2 + 1/3 = 2/5` |
-| Add / subtract | Keeping one denominator without converting | `1/2 + 1/3 = 2/3` |
-| Add / subtract | Common denominator, numerators not scaled | `1/2 + 1/3 = 2/6` |
-| Multiply | Cross-multiplying (mixing up × with ÷) | `2/3 × 1/5 = 10/3` |
-| Multiply | Keeping the denominator when multiplying | `2/3 × 1/5 = 2/3` |
-
-Questions are generated so that every misconception produces a different answer, which lets the
-tutor tell them apart reliably — no AI guessing needed for diagnosis.
+1. Start a session as **Priya** → Level 1 opens. Pick **Level 2** and answer `1/2 + 1/3` with `2/5`.
+   → "Mistake spotted: Adding/subtracting the denominators" — saved to Geniffy, with fraction bars
+   showing the right method.
+2. Come back later and start a session as **Priya** again.
+   → The tutor **opens Level 2 by itself**, the card says "🎯 1 to fix", and the plan says
+   "Last time you struggled with… 🧠 from memory". The questions now target that mistake.
+3. Answer 2 questions correctly → 🎈 "Mistake retired — mastered!" (`memories.correct`) and a badge.
+4. Try **Level 4**: a word problem with a drawn diagram; a wrong answer shows the formula and working.
+5. Turn **memory OFF** and start again → the tutor remembers nothing.
+6. Open **My progress** and the **Teacher** class report.
 
 ## Run it yourself
 Requires Python 3.9+ and a Geniffy API key (from the Geniffy app → API keys).
@@ -98,7 +99,8 @@ python -m streamlit run app.py
 `test_geniffy.py` is a small script that checks your key works: it saves one memory and reads it back.
 
 ## Tech
-Python · Streamlit (custom theme in `.streamlit/config.toml`) · SVG fraction diagrams · Geniffy Python SDK · python-dotenv
+Python · Streamlit (custom theme in `.streamlit/config.toml`, custom HTML/CSS) · SVG fraction bars and
+shape diagrams · Geniffy Python SDK · python-dotenv
 
 ## Data
 Only test data is used (made-up student names). Each student's memory lives in its own Geniffy space.
