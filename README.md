@@ -37,13 +37,18 @@ answer, which lets the tutor tell them apart reliably — no AI guessing needed 
    history), and the student earns a badge such as 🛡️ *Denominator Defender* or 🔺 *Triangle Pro*.
 6. **Levels are remembered too.** 5 correct answers complete a level; the 🏆 is saved to memory and shows
    on the level card in every later session.
-7. **My progress page:** stats, badges, a mistake-journey card per misconception and the full memory
-   timeline from Geniffy — including the old notes that `correct()` replaced.
+7. **My progress page** — for every student, even with zero mistakes: an overall-score ring, sessions,
+   questions answered and best session, a bar chart of every session (right vs wrong), and a message
+   based on performance — 🌟 praise for high scores, 💪 encouragement in the middle, ⚠️ a firm "you need
+   more practice" for low scores — plus whether they improved or dropped since last time. Below that:
+   badges, a mistake-journey card per misconception and the full memory timeline from Geniffy, including
+   the old notes that `correct()` replaced. The same praise/push message appears while practising.
 8. **Teacher view:** a class report built from a shared batch memory — every student who practised gets
    a row. An **Overview** tab shows all 4 levels side by side, and a tab per level shows one column for
    every misconception in that level (❌ still making it ×n · ✅ mastered · — never made it), plus a
-   "needs attention" list, the most common mistakes, an AI summary from Geniffy, a CSV download for
-   Excel, and each student's full report one click away.
+   colour-coded accuracy, a "needs attention" list, the most common mistakes, an AI summary from
+   Geniffy, a CSV download for Excel, each student's full report one click away, and a **Remove student**
+   button (with a confirmation tick-box) that erases the student's memory space and their notes.
 9. **Bengali and English**, switchable at any time. XP, a 🔥 streak, stars and badges keep practice fun.
 
 **Memory ON vs OFF:** a toggle in the sidebar turns Geniffy off. With memory off, the tutor knows
@@ -55,16 +60,18 @@ All Geniffy code is in [`app.py`](app.py).
 
 | What | Geniffy call | Where in the code |
 |---|---|---|
-| Connect with the API key from `.env` | `Geniffy()` | [`get_client()`](app.py#L574-L576) |
-| One private memory space per student | `client.space("student_<name>")` | [`space_id_for()`](app.py#L579-L581), [`start_session()`](app.py#L1416) |
-| Save each wrong answer **with the misconception behind it** and the date | `memories.add(text, labels=...)` | [`save_memory()`](app.py#L584-L592), called from [`handle_answer()`](app.py#L1515-L1524) |
-| Recap of the student's past at the start of every session | `briefing(cue=...)` | [`start_session()`](app.py#L1418) |
-| Find which mistakes are still open, to choose the level and plan the session | `search(...)` | [`misconception_memories()`](app.py#L608-L618), [`open_misconceptions()`](app.py#L621-L629) |
-| Retire a mastered mistake, keeping the earlier note in history | `memories.correct(id, new_text)` | [`retire_misconception()`](app.py#L632-L650) |
-| Save and recall completed levels | `memories.add(...)` + `search(...)` | [`level_progress()`](app.py#L1443-L1459), [`completed_levels()`](app.py#L1388-L1396) |
-| "My progress" page: mistake journey + memory timeline, including notes replaced by `correct()` | `search(...)` | [`student_progress()`](app.py#L663-L678), [`render_progress()`](app.py#L1734-L1814) |
-| Teacher's class report: one row per student, one column per misconception | shared `client.space("batch_aot_2026")` + `search(...)` | [`batch_records()`](app.py#L681-L739), [`class_report()`](app.py#L742-L778) |
-| Teacher's AI summary of the whole batch | `ask(...)` | [teacher view](app.py#L1922-L1998) |
+| Connect with the API key from `.env` | `Geniffy()` | [`get_client()`](app.py#L608-L610) |
+| One private memory space per student | `client.space("student_<name>")` | [`space_id_for()`](app.py#L613-L615), [`start_session()`](app.py#L1535) |
+| Save each wrong answer **with the misconception behind it** and the date | `memories.add(text, labels=...)` | [`save_memory()`](app.py#L618-L631), called from [`handle_answer()`](app.py#L1659-L1668) |
+| Recap of the student's past at the start of every session | `briefing(cue=...)` | [`start_session()`](app.py#L1537) |
+| Find which mistakes are still open, to choose the level and plan the session | `search(...)` | [`misconception_memories()`](app.py#L681-L691), [`open_misconceptions()`](app.py#L694-L702) |
+| Retire a mastered mistake, keeping the earlier note in history | `memories.correct(id, new_text)` | [`retire_misconception()`](app.py#L705-L723) |
+| Save and recall completed levels | `memories.add(...)` + `search(...)` | [`level_progress()`](app.py#L1562-L1578), [`completed_levels()`](app.py#L1506-L1514) |
+| Save each session's score (one note per session, updated after every answer) and read the history back | `memories.add(..., external_id=...)` + `search(...)` | [`save_score()`](app.py#L1581-L1594), [`session_scores()`](app.py#L757-L769) |
+| Teacher removes a student: erase their space and their batch notes | `forget_space(...)` + `memories.delete(id)` | [`forget_student()`](app.py#L634-L665) |
+| "My progress" page: mistake journey + memory timeline, including notes replaced by `correct()` | `search(...)` | [`student_progress()`](app.py#L736-L751), [`render_progress()`](app.py#L1941-L2051) |
+| Teacher's class report: one row per student, one column per misconception | shared `client.space("batch_aot_2026")` + `search(...)` | [`batch_records()`](app.py#L776-L836), [`class_report()`](app.py#L839-L896) |
+| Teacher's AI summary of the whole batch | `ask(...)` | [teacher view](app.py#L2162-L2255) |
 
 ## Demo flow (the save-and-return moment)
 1. Start a session as **Priya** → Level 1 opens. Pick **Level 2** and answer `1/2 + 1/3` with `2/5`.

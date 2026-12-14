@@ -21,6 +21,7 @@ import csv
 import html
 import io
 import random
+import uuid
 import re
 from datetime import date, datetime
 from fractions import Fraction
@@ -34,6 +35,7 @@ load_dotenv()
 
 BATCH_SPACE = "batch_aot_2026"   # shared space for the teacher view
 MASTERY_STREAK = 2               # correct answers in a row needed to retire a mistake
+SEARCH_LIMIT = 50                # Geniffy returns at most 50 results per search
 
 # ---------------------------------------------------------------------------
 # Topics and levels
@@ -414,6 +416,22 @@ T = {
         "pill_done": "Mastered",
         "t_refresh_hint": "New practice takes a few seconds to be learned - press the button again to refresh.",
         "t_overview": "Overview (all levels)",
+        "mot_90": "🌟 Outstanding, {name}! You're a maths star - keep shining!",
+        "mot_75": "👏 Great work, {name}! You're doing really well - a little more practice and you'll be perfect.",
+        "mot_50": "💪 Good effort, {name}, but you can do better. Read each question carefully and study the solutions.",
+        "mot_low": "⚠️ {name}, this needs a lot more work! Too many mistakes - slow down, study the step-by-step "
+                   "solutions and practise every day. I know you can do it!",
+        "trend_up": "📈 You improved by {d}% since your last session - well done!",
+        "trend_down": "📉 Your score dropped by {d}% since last time. Focus, and you'll bounce back!",
+        "trend_same": "➡️ About the same as last time - push a little harder to climb higher!",
+        "p_sessions": "Sessions", "p_questions": "Questions answered", "p_accuracy": "Accuracy",
+        "p_best": "Best session", "p_chart": "Score in each session", "p_overall": "Overall score",
+        "p_no_mistakes": "No mistakes on record - brilliant! 🎉", "p_mistakes": "Mistakes and mastery",
+        "r_acc": "Accuracy", "right_wrong": "{r} right · {w} wrong",
+        "t_remove": "Remove a student", "t_remove_pick": "Choose the student to remove",
+        "t_remove_confirm": "I understand this permanently deletes {name}'s memory and report.",
+        "t_remove_btn": "🗑️ Remove student", "t_removed": "🗑️ {name} was removed from the class report.",
+        "t_remove_help": "Use this for test students or students who have left. It cannot be undone.",
         "tl_open": "Still practising", "tl_done": "Mastered", "tl_hist": "Replaced by correct()",
         "journey": "Mistake journey",
         "footer": "Built for Studio1 Buildathon 2026 · Memory powered by Geniffy",
@@ -521,6 +539,22 @@ T = {
         "pill_done": "আয়ত্ত",
         "t_refresh_hint": "নতুন অনুশীলন শিখতে কয়েক সেকেন্ড লাগে - রিফ্রেশ করতে বোতামটা আবার চাপো।",
         "t_overview": "সার্বিক (সব লেভেল)",
+        "mot_90": "🌟 অসাধারণ, {name}! তুমি অঙ্কের তারকা - এভাবেই এগিয়ে চলো!",
+        "mot_75": "👏 খুব ভালো, {name}! তুমি দারুণ করছ - আর একটু অনুশীলন করলেই একদম নিখুঁত হবে।",
+        "mot_50": "💪 ভালো চেষ্টা, {name}, কিন্তু তুমি আরও ভালো পারো। প্রতিটি প্রশ্ন মন দিয়ে পড়ো আর সমাধানগুলো দেখো।",
+        "mot_low": "⚠️ {name}, আরও অনেক অনুশীলন দরকার! ভুল খুব বেশি হচ্ছে - ধীরে করো, ধাপে ধাপে সমাধানগুলো "
+                   "পড়ো আর রোজ অনুশীলন করো। আমি জানি তুমি পারবে!",
+        "trend_up": "📈 আগের সেশনের চেয়ে {d}% উন্নতি করেছ - শাবাশ!",
+        "trend_down": "📉 গতবারের চেয়ে {d}% কমে গেছে। মন দাও, আবার উঠে দাঁড়াবে!",
+        "trend_same": "➡️ গতবারের মতোই - আরও উপরে উঠতে একটু বেশি চেষ্টা করো!",
+        "p_sessions": "সেশন", "p_questions": "উত্তর দেওয়া প্রশ্ন", "p_accuracy": "সঠিকতা",
+        "p_best": "সেরা সেশন", "p_chart": "প্রতিটি সেশনের স্কোর", "p_overall": "মোট স্কোর",
+        "p_no_mistakes": "কোনো ভুলের রেকর্ড নেই - দারুণ! 🎉", "p_mistakes": "ভুল আর আয়ত্ত",
+        "r_acc": "সঠিকতা", "right_wrong": "{r}টি ঠিক · {w}টি ভুল",
+        "t_remove": "ছাত্র/ছাত্রী মুছে ফেলো", "t_remove_pick": "কাকে মুছবে বেছে নাও",
+        "t_remove_confirm": "আমি বুঝেছি: এতে {name}-এর মেমরি আর রিপোর্ট চিরতরে মুছে যাবে।",
+        "t_remove_btn": "🗑️ মুছে ফেলো", "t_removed": "🗑️ {name}-কে ক্লাস রিপোর্ট থেকে মুছে ফেলা হয়েছে।",
+        "t_remove_help": "টেস্ট বা চলে যাওয়া ছাত্রছাত্রীদের জন্য। এটা আর ফেরানো যাবে না।",
         "tl_open": "অনুশীলন চলছে", "tl_done": "আয়ত্ত", "tl_hist": "correct() দিয়ে বদলানো",
         "journey": "ভুলের যাত্রা",
         "footer": "Studio1 Buildathon 2026-এর জন্য তৈরি · মেমরি: Geniffy",
@@ -581,15 +615,54 @@ def space_id_for(name: str) -> str:
     return f"student_{slug or 'anon'}"
 
 
-def save_memory(mem, text, code=None, **extra_labels):
-    """Save one memory. Tries with labels first; falls back to plain text."""
+def save_memory(mem, text, code=None, external_id=None, **extra_labels):
+    """Save one memory. Tries with labels first; falls back to plain text.
+    With an external_id, saving again updates the same note instead of adding a new one."""
+    kw = {"external_id": external_id} if external_id else {}
     labels = {**({"misconception": code} if code else {}), **extra_labels}
     if labels:
         try:
-            return mem.memories.add(text, labels=labels)
+            return mem.memories.add(text, labels=labels, **kw)
         except Exception:
             pass
-    return mem.memories.add(text)
+    try:
+        return mem.memories.add(text, **kw)
+    except TypeError:
+        return mem.memories.add(text)
+
+
+def forget_student(name, batch_ids):
+    """Teacher's "Remove student": erase the student's own memory space and their notes in the
+    batch space, and leave a "removed" note so any note that was missed stays hidden."""
+    client = get_client()
+    space = space_id_for(name)
+    erased = False
+    for attempt in (lambda: client.forget_space(space),                # documented: forget_space(...)
+                    lambda: client.space(space).forget_space(),
+                    lambda: client.forget_space(space=space)):
+        try:
+            attempt()
+            erased = True
+            break
+        except Exception:
+            continue
+    if not erased:   # fall back to deleting the student's memories one by one
+        mem = client.space(space)
+        for query in ("maths misconception mistake student answered", "practice session score",
+                      "level progress completed level", "mastered"):
+            for m in mem.search(query, limit=SEARCH_LIMIT):
+                try:
+                    mem.memories.delete(m.id)
+                except Exception:
+                    pass
+    batch = client.space(BATCH_SPACE)
+    for mid in batch_ids:
+        try:
+            batch.memories.delete(mid)
+        except Exception:
+            pass
+    save_memory(batch, f"[{name}] [session] [removed] On {date.today().isoformat()}, student {name} was "
+                       f"removed by the teacher.", student=name, event="removed")
 
 
 def code_of(memory):
@@ -607,7 +680,7 @@ def code_of(memory):
 
 def misconception_memories(mem):
     """Return (code, memory) pairs for every current memory about a misconception."""
-    results = mem.search("maths misconception mistake student answered", limit=50)
+    results = mem.search("maths misconception mistake student answered", limit=SEARCH_LIMIT)
     pairs = []
     for m in results:
         if getattr(m, "status", "current") != "current":
@@ -663,7 +736,7 @@ def nice_time(ts):
 def student_progress(mem):
     """Every memory about a misconception - current AND replaced - for the progress page."""
     rows = []
-    for m in mem.search("maths misconception mistake mastered student answered", limit=50):
+    for m in mem.search("maths misconception mistake mastered student answered", limit=SEARCH_LIMIT):
         code = code_of(m)
         if not code:
             continue
@@ -678,88 +751,129 @@ def student_progress(mem):
     return rows
 
 
+SCORE_RE = re.compile(r"(\d+) correct and (\d+) wrong")
+
+
+def session_scores(mem):
+    """One entry per practice session (correct, wrong, time), read back from the student's memory."""
+    best = {}
+    for m in mem.search("practice session score correct wrong accuracy", limit=SEARCH_LIMIT):
+        source = getattr(m, "source", None)
+        sid = getattr(source, "id", None) or getattr(m, "id", None)
+        sc = SCORE_RE.search(f"{getattr(source, 'title', '') or ''} {getattr(m, 'text', '') or ''}")
+        if not sc:
+            continue
+        right, wrong = int(sc.group(1)), int(sc.group(2))
+        if sid not in best or right + wrong >= best[sid]["right"] + best[sid]["wrong"]:
+            best[sid] = {"right": right, "wrong": wrong, "ts": ts_of(m)}
+    return sorted(best.values(), key=lambda x: x["ts"])
+
+
+def ts_of(m):
+    return str(getattr(m, "said_at", None) or getattr(m, "learned_at", None) or "")
+
+
 def batch_records(batch):
-    """Read the batch space into clean records: one per saved note (student, mistake, event, time)."""
+    """Read the batch space into clean records: one per saved note (student, event, mistake, time),
+    each with the ids of its memories so a teacher can delete a student's notes."""
     # Several searches, merged, so no student is missed (search returns the best matches per query)
     results = []
     for query in ("student started a practice session", "student answered misconception mistake",
-                  "student mastered misconception", "student completed level"):
-        try:
-            results += batch.search(query, limit=100)
-        except Exception:
-            results += batch.search(query, limit=50)
-    seen, records = set(), []
+                  "student mastered misconception", "student completed level",
+                  "practice session score correct wrong accuracy", "student removed by the teacher"):
+        results += batch.search(query, limit=SEARCH_LIMIT)
+    groups = {}                                   # one group per saved note (source)
     for m in results:
         source = getattr(m, "source", None)
         sid = getattr(source, "id", None) or getattr(m, "id", None)
-        if sid in seen:
-            continue
+        g = groups.setdefault(sid, {"mems": [], "ids": set()})
+        g["mems"].append(m)
+        if getattr(m, "id", None) is not None:
+            g["ids"].add(m.id)
+
+    records = []
+    for sid, g in groups.items():
+        m = g["mems"][0]
+        source = getattr(m, "source", None)
         title = getattr(source, "title", "") or ""
-        text = getattr(m, "text", "") or ""
+        texts = " ".join(getattr(x, "text", "") or "" for x in g["mems"])
         labels = getattr(source, "labels", None) or {}
         labels = labels if isinstance(labels, dict) else {}
         student, code, event = labels.get("student"), labels.get("misconception"), labels.get("event")
-        tag = re.match(r"\[(.+?)\] \[(\w+)\] \[(mistake|mastered|level|started)\]", title or text)
-        old_start = None
-        started = (tag and tag.group(3) == "started") or (not tag and labels.get("event") == "started"
-                                                         and labels.get("student"))
-        if not tag and not started:
-            old_start = re.search(r"student (.+?) started a practice session", f"{title} {text}")
-            started = bool(old_start)
-        if started:
-            who = tag.group(1) if tag else (labels.get("student") or old_start.group(1))
-            seen.add(sid)
-            records.append({"student": who.strip(), "code": None, "event": "started",
-                            "ts": str(getattr(m, "said_at", None) or getattr(m, "learned_at", None) or "")})
-            continue
-        if tag and tag.group(3) == "level":
-            seen.add(sid)
-            records.append({"student": tag.group(1).strip(), "code": None, "event": "level",
-                            "level": int(tag.group(2).lstrip("L") or 0),
-                            "ts": str(getattr(m, "said_at", None) or getattr(m, "learned_at", None) or "")})
-            continue
+        tag = re.match(r"\[(.+?)\] \[(\w+)\] \[(mistake|mastered|level|started|score|removed)\]", title or texts)
         if tag:
             student = student or tag.group(1)
-            code = code or tag.group(2)
             event = event or tag.group(3)
+            if event in ("mistake", "mastered"):
+                code = code or tag.group(2)
         if not student:   # older notes: "On <date>, student Riya answered ..."
-            old = re.search(r"student (.+?) (answered|MASTERED)", f"{title} {text}")
+            old = re.search(r"student (.+?) (answered|MASTERED|started a practice session)", f"{title} {texts}")
             if old:
                 student = old.group(1)
-                event = event or ("mastered" if old.group(2) == "MASTERED" else "mistake")
-        if code not in MISCONCEPTIONS:
-            code = code_of(m)
-        if not event:
-            event = "mastered" if "mastered" in f"{title} {text}".lower() else "mistake"
-        if not student or not code:
+                event = event or {"answered": "mistake", "MASTERED": "mastered"}.get(old.group(2), "started")
+        if not student:
             continue
-        seen.add(sid)
-        records.append({"student": student.strip(), "code": code, "event": event,
-                        "ts": str(getattr(m, "said_at", None) or getattr(m, "learned_at", None) or "")})
+        rec = {"student": student.strip(), "event": event, "code": None, "ts": ts_of(m),
+               "ids": g["ids"], "sid": sid}
+        if event == "level":
+            n = re.search(r"\[L(\d)\]|level (\d)", f"{title} {texts}", re.I)
+            rec["level"] = int(next(x for x in n.groups() if x)) if n else 0
+        elif event == "score":
+            sc = SCORE_RE.search(f"{title} {texts}")
+            if not sc:
+                continue
+            rec["right"], rec["wrong"] = int(sc.group(1)), int(sc.group(2))
+        elif event in ("started", "removed"):
+            pass
+        else:
+            if code not in MISCONCEPTIONS:
+                code = code_of(m)
+            if not code:
+                continue
+            rec["code"] = code
+            rec["event"] = event or ("mastered" if "mastered" in f"{title} {texts}".lower() else "mistake")
+        records.append(rec)
     return records
 
 
 def class_report(records):
-    """Turn records into one row per student with a status for every misconception."""
+    """Turn records into one row per student with a status for every misconception.
+    Notes older than a teacher's "removed" note are ignored, so removed students disappear."""
+    removed_at = {}
+    for r in records:
+        if r["event"] == "removed":
+            key = r["student"].lower()
+            removed_at[key] = max(removed_at.get(key, ""), r["ts"])
     students = {}
     for r in records:
         key = r["student"].lower()
-        st_row = students.setdefault(key, {"name": r["student"], "last": "", "levels": set(),
+        if r["event"] == "removed" or r["ts"] <= removed_at.get(key, ""):
+            continue
+        st_row = students.setdefault(key, {"name": r["student"], "last": "", "levels": set(), "scores": {},
+                                           "ids": set(),
                                            "cells": {c: {"n": 0, "last_mistake": "", "mastered_at": ""}
                                                      for c in MISCONCEPTIONS}})
+        st_row["ids"] |= r["ids"]
         st_row["last"] = max(st_row["last"], r["ts"])
         if r["event"] == "level":
             st_row["levels"].add(r["level"])
-            continue
-        if r["event"] == "started":       # the student joined: they get a row even with no mistakes
-            continue
-        cell = st_row["cells"][r["code"]]
-        if r["event"] == "mastered":
-            cell["mastered_at"] = max(cell["mastered_at"], r["ts"])
-        else:
-            cell["n"] += 1
-            cell["last_mistake"] = max(cell["last_mistake"], r["ts"])
-        st_row["last"] = max(st_row["last"], r["ts"])
+        elif r["event"] == "score":       # one note per session, updated after every answer
+            old = st_row["scores"].get(r["sid"], (0, 0))
+            if r["right"] + r["wrong"] >= sum(old):
+                st_row["scores"][r["sid"]] = (r["right"], r["wrong"])
+        elif r["event"] in ("mistake", "mastered"):
+            cell = st_row["cells"][r["code"]]
+            if r["event"] == "mastered":
+                cell["mastered_at"] = max(cell["mastered_at"], r["ts"])
+            else:
+                cell["n"] += 1
+                cell["last_mistake"] = max(cell["last_mistake"], r["ts"])
+        # "started": the student joined - they get a row even with no mistakes
+    # every note of a student (also from before a removal) so "Remove" can delete them all
+    for r in records:
+        key = r["student"].lower()
+        if key in students:
+            students[key]["ids"] |= r["ids"]
     rows = []
     for st_row in students.values():
         n_open = n_done = total = 0
@@ -773,7 +887,11 @@ def class_report(records):
                 n_open += 1
             else:
                 cell["status"] = "none"
-        rows.append({**st_row, "open": n_open, "done": n_done, "total": total})
+        right = sum(a for a, _ in st_row["scores"].values())
+        answered = sum(a + b for a, b in st_row["scores"].values())
+        acc = round(100 * right / answered) if answered else None
+        rows.append({**st_row, "open": n_open, "done": n_done, "total": total, "acc": acc,
+                     "answered": answered})
     rows.sort(key=lambda r: (-r["open"], -r["total"], r["name"].lower()))
     return rows
 
@@ -1412,6 +1530,7 @@ def start_session(student, memory_on):
     st.session_state.level_correct = {n: 0 for n in LEVELS}
     st.session_state.levels_done = set()
     st.session_state.level = 1
+    st.session_state.session_id = uuid.uuid4().hex[:10]
     if memory_on:
         mem = get_client().space(space_id_for(student))
         with st.spinner(t("reading")):
@@ -1459,7 +1578,32 @@ def level_progress(mem, student):
     return False
 
 
+def save_score(student):
+    """Keep this session's score in memory: one note per session, updated after every answer."""
+    s = st.session_state.score
+    total = s["right"] + s["wrong"]
+    pct = round(100 * s["right"] / total) if total else 0
+    when = datetime.now().strftime("%Y-%m-%d %H:%M")
+    sentence = (f"Practice session score: on {when} {student} answered {total} questions with "
+                f"{s['right']} correct and {s['wrong']} wrong ({pct}% accuracy) and earned "
+                f"{st.session_state.xp} XP.")
+    sid = st.session_state.session_id
+    save_memory(get_client().space(space_id_for(student)), f"[score] {sentence}",
+                external_id=f"score-{sid}", event="score")
+    save_memory(get_client().space(BATCH_SPACE), f"[{student}] [session] [score] {sentence}",
+                external_id=f"score-{space_id_for(student)}-{sid}", student=student, event="score")
+
+
 def handle_answer(raw):
+    answer_and_mark(raw)
+    if st.session_state.memory_on and st.session_state.feedback and st.session_state.feedback[0] != "warn":
+        try:
+            save_score(st.session_state.student)
+        except Exception:
+            pass   # the score note is a bonus; never let it break the practice
+
+
+def answer_and_mark(raw):
     q = st.session_state.question
     student = st.session_state.student
     answer = parse_answer(raw)
@@ -1689,10 +1833,23 @@ table.colcalc tr.res td {border-top: 3px solid #1e1b4b; color: #059669;}
 .trophy {display: inline-block; background: #fef3c7; color: #92400e; border-radius: 999px; padding: 1px 7px;
          font-size: .74rem; font-weight: 700; margin: 0 2px;}
 .rtable th .lv {font-size: .66rem; font-weight: 500; opacity: .85; margin-top: 2px;}
-.rtable th.lvh {background: var(--c); min-width: 140px; max-width: 240px;}
-.rtable td.lvcell {white-space: normal; text-align: left; min-width: 140px; vertical-align: top;}
+.rtable th.lvh {background: var(--c); min-width: 120px; max-width: 200px;}
+.rtable td.lvcell {white-space: normal; text-align: left; min-width: 120px; max-width: 200px; vertical-align: top;}
+.rtable td.lvcell .pill, .rtable td.lvcell .trophy {margin: 2px 4px 2px 0; white-space: normal; line-height: 1.3;}
 .rtable td.lvcell .pill {font-size: .72rem; padding: 2px 8px;}
-.rtable td.lvcell .pill, .rtable td.lvcell .trophy {margin: 2px 4px 2px 0; white-space: nowrap;}
+.sbars {background: white; border-radius: 18px; padding: 14px 18px; margin: 6px 0 18px 0;
+        box-shadow: 0 4px 14px rgba(30, 27, 75, .07); font-family: 'Poppins', sans-serif;}
+.srow {display: grid; grid-template-columns: 70px 1fr 52px 150px; gap: 12px; align-items: center; margin: 8px 0;}
+.sdate {font-size: .82rem; font-weight: 600; color: #6b7280;}
+.strack {display: flex; height: 16px; border-radius: 999px; overflow: hidden; background: #f3f4f6;}
+.sright {background: linear-gradient(90deg, #34d399, #10b981);}
+.swrong {background: linear-gradient(90deg, #fca5a5, #ef4444);}
+.spct {font-weight: 800; text-align: right;}
+.snum {font-size: .78rem; color: #6b7280;}
+@media (max-width: 700px) {.srow {grid-template-columns: 52px 1fr 44px;} .snum {display: none;}}
+.accpill {display: inline-block; background: var(--c); color: white; border-radius: 999px; padding: 2px 10px;
+          font-weight: 800; font-size: .8rem;}
+.accsub {font-size: .68rem; color: #9ca3af; margin-top: 2px;}
 @media (max-width: 700px) {.stats {grid-template-columns: repeat(2, 1fr);} .jgrid {grid-template-columns: 1fr;}}
 </style>
 """, unsafe_allow_html=True)
@@ -1731,18 +1888,98 @@ def stats_html(items):
     return f'<div class="stats">{cards}</div>'
 
 
+def motivation(name, pct):
+    """Praise or a firm push, depending on the score. Returns (style, message)."""
+    if pct >= 90:
+        return "success", t("mot_90", name=name)
+    if pct >= 75:
+        return "success", t("mot_75", name=name)
+    if pct >= 50:
+        return "warning", t("mot_50", name=name)
+    return "error", t("mot_low", name=name)
+
+
+def show_message(style, msg):
+    {"success": st.success, "warning": st.warning, "error": st.error, "info": st.info}[style](msg)
+
+
+def pct_colour(pct):
+    return "#10b981" if pct >= 75 else "#f59e0b" if pct >= 50 else "#ef4444"
+
+
+def ring_svg(pct, label):
+    """A donut chart showing a percentage."""
+    r, c = 52, 2 * 3.14159 * 52
+    col = pct_colour(pct)
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150" viewBox="0 0 150 150">'
+           f'<circle cx="75" cy="75" r="{r}" fill="none" stroke="#e5e7eb" stroke-width="16"/>'
+           f'<circle cx="75" cy="75" r="{r}" fill="none" stroke="{col}" stroke-width="16" stroke-linecap="round"'
+           f' stroke-dasharray="{c * pct / 100:.1f} {c:.1f}" transform="rotate(-90 75 75)"/>'
+           f'<text x="75" y="80" text-anchor="middle" font-family="Poppins, Segoe UI, sans-serif" font-size="28"'
+           f' font-weight="800" fill="#1e1b4b">{pct}%</text>'
+           f'<text x="75" y="100" text-anchor="middle" font-family="Poppins, Segoe UI, sans-serif" font-size="9.5"'
+           f' font-weight="600" fill="#6b7280">{html.escape(label)}</text></svg>')
+    return svg_img(svg, 170)
+
+
+def session_bars_html(scores):
+    rows = []
+    for sc in scores[-10:]:                      # the last 10 sessions
+        total = sc["right"] + sc["wrong"]
+        if not total:
+            continue
+        pct = round(100 * sc["right"] / total)
+        rows.append(
+            f'<div class="srow"><div class="sdate">{html.escape(nice_time(sc["ts"]).split(",")[0][:6])}</div>'
+            f'<div class="strack"><div class="sright" style="width:{100 * sc["right"] / total:.0f}%"></div>'
+            f'<div class="swrong" style="width:{100 * sc["wrong"] / total:.0f}%"></div></div>'
+            f'<div class="spct" style="color:{pct_colour(pct)}">{pct}%</div>'
+            f'<div class="snum">{html.escape(t("right_wrong", r=sc["right"], w=sc["wrong"]))}</div></div>')
+    return f'<div class="sbars">{"".join(rows)}</div>'
+
+
 def render_progress(name):
     """The full progress report of one student: stats, badges, mistake journey and memory timeline."""
     mem = get_client().space(space_id_for(name))
     with st.spinner(t("loading_progress")):
         rows = student_progress(mem)
+        scores = [sc for sc in session_scores(mem) if sc["right"] + sc["wrong"]]
+        levels = completed_levels(mem)
     st.markdown(f'<span class="avatar">{html.escape(initials(name))}</span>'
                 f'<span class="who">{html.escape(t("progress_title", name=name))}</span>',
                 unsafe_allow_html=True)
     st.write("")
-    if not rows:
+    if not rows and not scores:
         st.info(t("no_progress"))
         return
+
+    # ----- Scores: ring, stats, message, chart (shown even with zero mistakes) -----
+    if scores:
+        right = sum(sc["right"] for sc in scores)
+        answered = sum(sc["right"] + sc["wrong"] for sc in scores)
+        pct = round(100 * right / answered)
+        pcts = [round(100 * sc["right"] / (sc["right"] + sc["wrong"])) for sc in scores]
+        c_ring, c_stats = st.columns([1, 3], vertical_alignment="center")
+        with c_ring:
+            st.markdown(ring_svg(pct, t("p_overall")), unsafe_allow_html=True)
+        with c_stats:
+            st.markdown(stats_html([
+                (t("p_sessions"), len(scores), "#6366f1"),
+                (t("p_questions"), answered, "#0ea5e9"),
+                (t("p_best"), f"{max(pcts)}%", "#10b981"),
+                (t("levels_stat"), len(levels), "#f59e0b"),
+            ]), unsafe_allow_html=True)
+        show_message(*motivation(name, pct))
+        if len(pcts) >= 2:
+            d = pcts[-1] - pcts[-2]
+            st.info(t("trend_up", d=d) if d >= 5 else t("trend_down", d=-d) if d <= -5 else t("trend_same"))
+        st.subheader("📊 " + t("p_chart"))
+        st.markdown(session_bars_html(scores), unsafe_allow_html=True)
+
+    if not rows:
+        st.success(t("p_no_mistakes"))
+        return
+    st.subheader("🧩 " + t("p_mistakes"))
 
     # Summarise each misconception from its memories
     summary = {}
@@ -1761,7 +1998,7 @@ def render_progress(name):
     st.markdown(stats_html([
         (t("m_open"), sum(1 for s in summary.values() if s["open"]), "#ef4444"),
         (t("m_mastered"), len(done_codes), "#10b981"),
-        (t("levels_stat"), len(completed_levels(mem)), "#f59e0b"),
+        (t("levels_stat"), len(levels), "#f59e0b"),
         (t("r_total"), sum(s["times"] for s in summary.values()), "#6366f1"),
     ]), unsafe_allow_html=True)
 
@@ -1848,7 +2085,7 @@ def report_overview_html(rows):
     """One column per level (all 4 levels always shown); each cell lists that student's mistakes."""
     head = [f'<th class="lvh" style="--c:{lv["colour"]}">{lv["icon"]} {t("level")} {n}'
             f'<div class="lv">{html.escape(lv[lang()])}</div></th>' for n, lv in LEVELS.items()]
-    head += [f"<th>{t('r_open')}</th>", f"<th>{t('r_mastered')}</th>"]
+    head += [f"<th>{t('r_acc')}</th>", f"<th>{t('r_open')}</th>", f"<th>{t('r_mastered')}</th>"]
     body = []
     for r in rows:
         cells = []
@@ -1863,7 +2100,9 @@ def report_overview_html(rows):
                 elif cell["status"] == "done":
                     pills.append(f'<span class="pill p-done">✅ {html.escape(short(c))}</span>')
             cells.append(f'<td class="lvcell">{"".join(pills) or "<span class=p-none>—</span>"}</td>')
-        body.append(f"<tr>{name_cell(r)}{''.join(cells)}"
+        acc = (f'<span class="accpill" style="--c:{pct_colour(r["acc"])}">{r["acc"]}%</span>'
+               f'<div class="accsub">{r["answered"]} Q</div>' if r["acc"] is not None else "—")
+        body.append(f"<tr>{name_cell(r)}{''.join(cells)}<td>{acc}</td>"
                     f'<td><span class="num red">{r["open"]}</span></td>'
                     f'<td><span class="num green">{r["done"]}</span></td></tr>')
     return table_html(head, body)
@@ -1888,14 +2127,15 @@ def report_csv(rows):
     w = csv.writer(out)
     codes = [c for n in LEVELS for c in codes_of_level(n)]
     w.writerow(["Student"] + [f"L{level_of_topic(MISCONCEPTIONS[c]['topics'][0])}: {SHORT[c][0]}" for c in codes]
-               + ["Open", "Mastered", "Levels done", "Last active"])
+               + ["Accuracy %", "Questions answered", "Open", "Mastered", "Levels done", "Last active"])
     for r in rows:
         status = []
         for c in codes:
             cell = r["cells"][c]
             status.append(f"still making it (x{cell['n']})" if cell["status"] == "open"
                           else "mastered" if cell["status"] == "done" else "")
-        w.writerow([r["name"]] + status + [r["open"], r["done"], " ".join(f"L{n}" for n in sorted(r["levels"])),
+        w.writerow([r["name"]] + status + ["" if r["acc"] is None else r["acc"], r["answered"],
+                                           r["open"], r["done"], " ".join(f"L{n}" for n in sorted(r["levels"])),
                                            r["last"][:10]])
     return out.getvalue().encode("utf-8-sig")   # utf-8-sig so Excel shows Bengali names correctly
 
@@ -1995,6 +2235,23 @@ if view == "teacher":
         if pick:
             with st.container(border=True):
                 render_progress(pick)
+
+        st.subheader("🗑️ " + t("t_remove"))
+        with st.container(border=True):
+            st.caption(t("t_remove_help"))
+            gone = st.selectbox(t("t_remove_pick"), [r["name"] for r in rows], index=None,
+                                placeholder=t("t_remove_pick"), key="remove_pick")
+            if gone:
+                sure = st.checkbox(t("t_remove_confirm", name=gone), key=f"sure_{gone}")
+                if st.button(t("t_remove_btn"), type="primary", disabled=not sure):
+                    row = next(r for r in rows if r["name"] == gone)
+                    with st.spinner("..."):
+                        forget_student(gone, row["ids"])
+                    st.session_state.teacher["rows"] = [r for r in rows if r["name"] != gone]
+                    st.session_state.pop("remove_pick", None)
+                    toast(t("t_removed", name=gone))
+                    st.rerun()
+    show_toasts()
     st.stop()
 
 # ----- Progress view -----
@@ -2057,6 +2314,9 @@ c1.metric("⭐ " + t("xp"), st.session_state.xp)
 c2.metric("🔥 " + t("fire"), st.session_state.fire)
 c3.metric("✅ " + t("m_right"), s["right"])
 c4.metric("🏆 " + t("levels_stat"), len(st.session_state.levels_done))
+answered_now = s["right"] + s["wrong"]
+if answered_now >= 3:          # praise or push, once there's enough to judge
+    show_message(*motivation(st.session_state.student, round(100 * s["right"] / answered_now)))
 
 # Level picker - the "to fix" counts come from the student's memory
 st.markdown(f"#### 🗺️ {t('choose_level')}")
@@ -2154,4 +2414,3 @@ if fb:
         st.session_state.feedback = None
         st.session_state.last = None
         st.rerun()
-        
