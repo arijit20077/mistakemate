@@ -18,8 +18,10 @@ Run with:   streamlit run app.py
 
 import base64
 import csv
+import hmac
 import html
 import io
+import os
 import random
 import uuid
 import re
@@ -36,6 +38,8 @@ load_dotenv()
 BATCH_SPACE = "batch_aot_2026"   # shared space for the teacher view
 MASTERY_STREAK = 2               # correct answers in a row needed to retire a mistake
 SEARCH_LIMIT = 50                # Geniffy returns at most 50 results per search
+# Password for the Teacher section. Set TEACHER_PASSWORD in your .env file to change it.
+TEACHER_PASSWORD = os.getenv("TEACHER_PASSWORD", "ABCD1234")
 
 # ---------------------------------------------------------------------------
 # Topics and levels
@@ -416,6 +420,9 @@ T = {
         "pill_done": "Mastered",
         "t_refresh_hint": "New practice takes a few seconds to be learned - press the button again to refresh.",
         "t_overview": "Overview (all levels)",
+        "t_lock_title": "Teacher login", "t_locked_info": "This section is for teachers only.",
+        "t_password": "Teacher password", "t_unlock": "🔓 Unlock",
+        "t_wrong_pw": "Wrong password. Please try again.", "t_lock": "🔒 Lock",
         "mot_90": "🌟 Outstanding, {name}! You're a maths star - keep shining!",
         "mot_75": "👏 Great work, {name}! You're doing really well - a little more practice and you'll be perfect.",
         "mot_50": "💪 Good effort, {name}, but you can do better. Read each question carefully and study the solutions.",
@@ -539,6 +546,9 @@ T = {
         "pill_done": "আয়ত্ত",
         "t_refresh_hint": "নতুন অনুশীলন শিখতে কয়েক সেকেন্ড লাগে - রিফ্রেশ করতে বোতামটা আবার চাপো।",
         "t_overview": "সার্বিক (সব লেভেল)",
+        "t_lock_title": "শিক্ষক লগইন", "t_locked_info": "এই অংশটি শুধু শিক্ষকদের জন্য।",
+        "t_password": "শিক্ষকের পাসওয়ার্ড", "t_unlock": "🔓 খোলো",
+        "t_wrong_pw": "ভুল পাসওয়ার্ড। আবার চেষ্টা করো।", "t_lock": "🔒 বন্ধ করো",
         "mot_90": "🌟 অসাধারণ, {name}! তুমি অঙ্কের তারকা - এভাবেই এগিয়ে চলো!",
         "mot_75": "👏 খুব ভালো, {name}! তুমি দারুণ করছ - আর একটু অনুশীলন করলেই একদম নিখুঁত হবে।",
         "mot_50": "💪 ভালো চেষ্টা, {name}, কিন্তু তুমি আরও ভালো পারো। প্রতিটি প্রশ্ন মন দিয়ে পড়ো আর সমাধানগুলো দেখো।",
@@ -751,22 +761,48 @@ def student_progress(mem):
     return rows
 
 
-SCORE_RE = re.compile(r"(\d+) correct and (\d+) wrong")
+SCORE_RE = re.compile(r"right=(\d+) wrong=(\d+)")                  # at the start of every score note
+SCORE_RE_OLD = re.compile(r"(\d+) correct(?: answers?)? and (\d+) wrong")
+
+
+def parse_score(source, text):
+    """(right, wrong) from a score note: labels first, then the note's title/text."""
+    found = []
+    labels = getattr(source, "labels", None) or {}
+    if isinstance(labels, dict) and str(labels.get("right", "")).isdigit() and str(labels.get("wrong", "")).isdigit():
+        found.append((int(labels["right"]), int(labels["wrong"])))
+    for blob in (getattr(source, "title", "") or "", text):
+        for rx in (SCORE_RE, SCORE_RE_OLD):
+            m = rx.search(blob)
+            if m:
+                found.append((int(m.group(1)), int(m.group(2))))
+    # a session's score only grows, so the biggest total is the newest version of the note
+    return max(found, key=sum) if found else None
 
 
 def session_scores(mem):
     """One entry per practice session (correct, wrong, time), read back from the student's memory."""
     best = {}
-    for m in mem.search("practice session score correct wrong accuracy", limit=SEARCH_LIMIT):
-        source = getattr(m, "source", None)
-        sid = getattr(source, "id", None) or getattr(m, "id", None)
-        sc = SCORE_RE.search(f"{getattr(source, 'title', '') or ''} {getattr(m, 'text', '') or ''}")
-        if not sc:
-            continue
-        right, wrong = int(sc.group(1)), int(sc.group(2))
-        if sid not in best or right + wrong >= best[sid]["right"] + best[sid]["wrong"]:
-            best[sid] = {"right": right, "wrong": wrong, "ts": ts_of(m)}
+    for query in ("practice session score right wrong", "score right= wrong= questions answered"):
+        for m in mem.search(query, limit=SEARCH_LIMIT):
+            source = getattr(m, "source", None)
+            sid = getattr(source, "id", None) or getattr(m, "id", None)
+            sc = parse_score(source, getattr(m, "text", "") or "")
+            if not sc:
+                continue
+            right, wrong = sc
+            if sid not in best or right + wrong >= best[sid]["right"] + best[sid]["wrong"]:
+                best[sid] = {"right": right, "wrong": wrong, "ts": ts_of(m), "sid": sid}
     return sorted(best.values(), key=lambda x: x["ts"])
+
+
+def parse_ts(ts):
+    """ISO time string -> aware datetime (or None)."""
+    try:
+        dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.astimezone()
+    except (ValueError, TypeError):
+        return None
 
 
 def ts_of(m):
@@ -780,7 +816,7 @@ def batch_records(batch):
     results = []
     for query in ("student started a practice session", "student answered misconception mistake",
                   "student mastered misconception", "student completed level",
-                  "practice session score correct wrong accuracy", "student removed by the teacher"):
+                  "practice session score right wrong", "student removed by the teacher"):
         results += batch.search(query, limit=SEARCH_LIMIT)
     groups = {}                                   # one group per saved note (source)
     for m in results:
@@ -819,10 +855,10 @@ def batch_records(batch):
             n = re.search(r"\[L(\d)\]|level (\d)", f"{title} {texts}", re.I)
             rec["level"] = int(next(x for x in n.groups() if x)) if n else 0
         elif event == "score":
-            sc = SCORE_RE.search(f"{title} {texts}")
+            sc = parse_score(source, texts)
             if not sc:
                 continue
-            rec["right"], rec["wrong"] = int(sc.group(1)), int(sc.group(2))
+            rec["right"], rec["wrong"] = sc
         elif event in ("started", "removed"):
             pass
         else:
@@ -1531,6 +1567,8 @@ def start_session(student, memory_on):
     st.session_state.levels_done = set()
     st.session_state.level = 1
     st.session_state.session_id = uuid.uuid4().hex[:10]
+    st.session_state.session_started = datetime.now().astimezone().isoformat()
+    st.session_state.score_source = None
     if memory_on:
         mem = get_client().space(space_id_for(student))
         with st.spinner(t("reading")):
@@ -1588,10 +1626,13 @@ def save_score(student):
                 f"{s['right']} correct and {s['wrong']} wrong ({pct}% accuracy) and earned "
                 f"{st.session_state.xp} XP.")
     sid = st.session_state.session_id
-    save_memory(get_client().space(space_id_for(student)), f"[score] {sentence}",
-                external_id=f"score-{sid}", event="score")
-    save_memory(get_client().space(BATCH_SPACE), f"[{student}] [session] [score] {sentence}",
-                external_id=f"score-{space_id_for(student)}-{sid}", student=student, event="score")
+    nums = f"right={s['right']} wrong={s['wrong']}"            # first, so it is always in the note's title
+    src = save_memory(get_client().space(space_id_for(student)), f"[score] {nums} | {sentence}",
+                      external_id=f"score-{sid}", event="score", right=str(s["right"]), wrong=str(s["wrong"]))
+    st.session_state.score_source = getattr(src, "id", None)
+    save_memory(get_client().space(BATCH_SPACE), f"[{student}] [session] [score] {nums} | {sentence}",
+                external_id=f"score-{space_id_for(student)}-{sid}", student=student, event="score",
+                right=str(s["right"]), wrong=str(s["wrong"]))
 
 
 def handle_answer(raw):
@@ -1943,7 +1984,20 @@ def render_progress(name):
     mem = get_client().space(space_id_for(name))
     with st.spinner(t("loading_progress")):
         rows = student_progress(mem)
-        scores = [sc for sc in session_scores(mem) if sc["right"] + sc["wrong"]]
+        scores = session_scores(mem)
+    # The session happening right now always counts, even before Geniffy has finished learning it
+    live = st.session_state.get("score", {})
+    if (st.session_state.get("student", "").lower() == name.lower() and st.session_state.get("memory_on")
+            and live.get("right", 0) + live.get("wrong", 0)):
+        mine = st.session_state.get("score_source")
+        started = parse_ts(st.session_state.get("session_started", ""))
+        # drop Geniffy's (possibly older) copy of this same session, so it is not counted twice
+        scores = [sc for sc in scores if not ((mine and sc.get("sid") == mine)
+                                              or (started and parse_ts(sc["ts"]) and parse_ts(sc["ts"]) >= started))]
+        scores.append({"right": live["right"], "wrong": live["wrong"],
+                       "ts": datetime.now().astimezone().isoformat(), "sid": mine})
+    scores = [sc for sc in scores if sc["right"] + sc["wrong"]]
+    with st.spinner(t("loading_progress")):
         levels = completed_levels(mem)
     st.markdown(f'<span class="avatar">{html.escape(initials(name))}</span>'
                 f'<span class="who">{html.escape(t("progress_title", name=name))}</span>',
@@ -2162,7 +2216,30 @@ page_theme(view)
 # ----- Teacher view -----
 if view == "teacher":
     hero("👩‍🏫 " + t("teacher"), t("teacher_title"), "amber")
-    st.caption(t("teacher_caption", space=BATCH_SPACE) + "  " + t("t_refresh_hint"))
+
+    # Password gate: students can't open the teacher's reports
+    if not st.session_state.get("teacher_ok"):
+        _, c_login, _ = st.columns([1, 2, 1])
+        with c_login:
+            with st.form("teacher_login"):
+                st.markdown(f"### 🔒 {t('t_lock_title')}")
+                st.caption(t("t_locked_info"))
+                pw = st.text_input(t("t_password"), type="password")
+                ok = st.form_submit_button(t("t_unlock"), type="primary", width="stretch")
+            if ok:
+                if hmac.compare_digest(pw.encode("utf-8"), TEACHER_PASSWORD.encode("utf-8")):
+                    st.session_state.teacher_ok = True
+                    st.rerun()
+                else:
+                    st.error(t("t_wrong_pw"))
+        st.stop()
+
+    c_cap, c_lock = st.columns([4, 1], vertical_alignment="center")
+    c_cap.caption(t("teacher_caption", space=BATCH_SPACE) + "  " + t("t_refresh_hint"))
+    if c_lock.button(t("t_lock"), width="stretch"):
+        st.session_state.teacher_ok = False
+        st.session_state.pop("teacher", None)
+        st.rerun()
     if st.button(t("load_batch"), type="primary"):
         batch = get_client().space(BATCH_SPACE)
         with st.spinner(t("asking")):
