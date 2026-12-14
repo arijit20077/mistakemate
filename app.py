@@ -412,6 +412,8 @@ T = {
         "t_open_report": "Open a student's full report", "t_pick": "Choose a student",
         "t_empty": "No student data yet - ask your students to practise first!",
         "pill_done": "Mastered",
+        "t_refresh_hint": "New practice takes a few seconds to be learned - press the button again to refresh.",
+        "t_overview": "Overview (all levels)",
         "tl_open": "Still practising", "tl_done": "Mastered", "tl_hist": "Replaced by correct()",
         "journey": "Mistake journey",
         "footer": "Built for Studio1 Buildathon 2026 · Memory powered by Geniffy",
@@ -517,6 +519,8 @@ T = {
         "t_open_report": "কোনো ছাত্র/ছাত্রীর পুরো রিপোর্ট দেখো", "t_pick": "ছাত্র/ছাত্রী বেছে নাও",
         "t_empty": "এখনও কোনো তথ্য নেই - আগে ছাত্রছাত্রীদের অনুশীলন করতে বলো!",
         "pill_done": "আয়ত্ত",
+        "t_refresh_hint": "নতুন অনুশীলন শিখতে কয়েক সেকেন্ড লাগে - রিফ্রেশ করতে বোতামটা আবার চাপো।",
+        "t_overview": "সার্বিক (সব লেভেল)",
         "tl_open": "অনুশীলন চলছে", "tl_done": "আয়ত্ত", "tl_hist": "correct() দিয়ে বদলানো",
         "journey": "ভুলের যাত্রা",
         "footer": "Studio1 Buildathon 2026-এর জন্য তৈরি · মেমরি: Geniffy",
@@ -579,9 +583,10 @@ def space_id_for(name: str) -> str:
 
 def save_memory(mem, text, code=None, **extra_labels):
     """Save one memory. Tries with labels first; falls back to plain text."""
-    if code:
+    labels = {**({"misconception": code} if code else {}), **extra_labels}
+    if labels:
         try:
-            return mem.memories.add(text, labels={"misconception": code, **extra_labels})
+            return mem.memories.add(text, labels=labels)
         except Exception:
             pass
     return mem.memories.add(text)
@@ -675,11 +680,14 @@ def student_progress(mem):
 
 def batch_records(batch):
     """Read the batch space into clean records: one per saved note (student, mistake, event, time)."""
-    query = "student answered misconception mastered completed level"
-    try:
-        results = batch.search(query, limit=100)
-    except Exception:
-        results = batch.search(query, limit=50)
+    # Several searches, merged, so no student is missed (search returns the best matches per query)
+    results = []
+    for query in ("student started a practice session", "student answered misconception mistake",
+                  "student mastered misconception", "student completed level"):
+        try:
+            results += batch.search(query, limit=100)
+        except Exception:
+            results += batch.search(query, limit=50)
     seen, records = set(), []
     for m in results:
         source = getattr(m, "source", None)
@@ -691,7 +699,19 @@ def batch_records(batch):
         labels = getattr(source, "labels", None) or {}
         labels = labels if isinstance(labels, dict) else {}
         student, code, event = labels.get("student"), labels.get("misconception"), labels.get("event")
-        tag = re.match(r"\[(.+?)\] \[(\w+)\] \[(mistake|mastered|level)\]", title or text)
+        tag = re.match(r"\[(.+?)\] \[(\w+)\] \[(mistake|mastered|level|started)\]", title or text)
+        old_start = None
+        started = (tag and tag.group(3) == "started") or (not tag and labels.get("event") == "started"
+                                                         and labels.get("student"))
+        if not tag and not started:
+            old_start = re.search(r"student (.+?) started a practice session", f"{title} {text}")
+            started = bool(old_start)
+        if started:
+            who = tag.group(1) if tag else (labels.get("student") or old_start.group(1))
+            seen.add(sid)
+            records.append({"student": who.strip(), "code": None, "event": "started",
+                            "ts": str(getattr(m, "said_at", None) or getattr(m, "learned_at", None) or "")})
+            continue
         if tag and tag.group(3) == "level":
             seen.add(sid)
             records.append({"student": tag.group(1).strip(), "code": None, "event": "level",
@@ -730,6 +750,8 @@ def class_report(records):
         st_row["last"] = max(st_row["last"], r["ts"])
         if r["event"] == "level":
             st_row["levels"].add(r["level"])
+            continue
+        if r["event"] == "started":       # the student joined: they get a row even with no mistakes
             continue
         cell = st_row["cells"][r["code"]]
         if r["event"] == "mastered":
@@ -1397,6 +1419,10 @@ def start_session(student, memory_on):
             st.session_state.open = open_misconceptions(mem)
             st.session_state.levels_done = completed_levels(mem)
         st.session_state.recalled = list(st.session_state.open)
+        today = date.today().isoformat()
+        save_memory(get_client().space(BATCH_SPACE),
+                    f"[{student}] [session] [started] On {today}, student {student} started a practice "
+                    f"session in MistakeMate.", student=student, event="started")
         n = len(st.session_state.open)
         toast(t("toast_recalled", n=n, name=student) if n else t("toast_fresh", name=student))
         # Memory picks the starting level: where the oldest open mistake lives, else the next unfinished level
@@ -1589,7 +1615,7 @@ h1, h2, h3, h4, p, li, label, input, textarea, .hero, .card, .qcard {
 .rwrap {overflow-x: auto; border-radius: 18px; background: white; border: 1px solid #fed7aa;
         box-shadow: 0 8px 24px rgba(30, 27, 75, .08); margin: 6px 0 8px 0;}
 table.rtable {border-collapse: collapse; width: 100%; font-family: 'Poppins', sans-serif; font-size: .84rem;}
-.rtable th {background: linear-gradient(135deg, #ea580c, #db2777); color: white; padding: 10px 8px;
+.rtable th {background: var(--hc, linear-gradient(135deg, #ea580c, #db2777)); color: white; padding: 10px 8px;
             text-align: center; font-weight: 600; white-space: normal; line-height: 1.25;
             min-width: 78px; max-width: 120px; font-size: .8rem;}
 .rtable th:first-child, .rtable td:first-child {text-align: left; padding-left: 16px;}
@@ -1663,6 +1689,10 @@ table.colcalc tr.res td {border-top: 3px solid #1e1b4b; color: #059669;}
 .trophy {display: inline-block; background: #fef3c7; color: #92400e; border-radius: 999px; padding: 1px 7px;
          font-size: .74rem; font-weight: 700; margin: 0 2px;}
 .rtable th .lv {font-size: .66rem; font-weight: 500; opacity: .85; margin-top: 2px;}
+.rtable th.lvh {background: var(--c); min-width: 140px; max-width: 240px;}
+.rtable td.lvcell {white-space: normal; text-align: left; min-width: 140px; vertical-align: top;}
+.rtable td.lvcell .pill {font-size: .72rem; padding: 2px 8px;}
+.rtable td.lvcell .pill, .rtable td.lvcell .trophy {margin: 2px 4px 2px 0; white-space: nowrap;}
 @media (max-width: 700px) {.stats {grid-template-columns: repeat(2, 1fr);} .jgrid {grid-template-columns: 1fr;}}
 </style>
 """, unsafe_allow_html=True)
@@ -1784,44 +1814,81 @@ def render_progress(name):
     st.markdown(f'<div class="tl">{"".join(items)}</div>', unsafe_allow_html=True)
 
 
+def codes_of_level(n):
+    """Every misconception that belongs to level n, in a fixed order."""
+    return [c for c in MISCONCEPTIONS if level_of_topic(MISCONCEPTIONS[c]["topics"][0]) == n]
+
+
 def used_codes(rows):
     """Only the misconceptions that at least one student has made, in level order."""
     return [c for c in MISCONCEPTIONS if any(r["cells"][c]["status"] != "none" for r in rows)]
 
 
-def report_table_html(rows):
-    codes = used_codes(rows)
-    head = "".join(f"<th>{html.escape(short(c))}<div class='lv'>{t('level')} "
-                   f"{level_of_topic(MISCONCEPTIONS[c]['topics'][0])}</div></th>" for c in codes)
+def status_cell(cell):
+    if cell["status"] == "open":
+        return f'<td><span class="pill p-open">❌ ×{cell["n"]}</span></td>'
+    if cell["status"] == "done":
+        return f'<td><span class="pill p-done">✅ {t("pill_done")}</span></td>'
+    return '<td><span class="p-none">—</span></td>'
+
+
+def name_cell(r):
+    return (f'<td><span class="mini-av">{html.escape(initials(r["name"]))}</span>'
+            f'{html.escape(r["name"])}</td>')
+
+
+def table_html(head_cells, body_rows, colour=None):
+    head = "".join(head_cells)
+    style = f' style="--hc:{colour}"' if colour else ""
+    return (f'<div class="rwrap"><table class="rtable"{style}><thead><tr><th>{t("r_student")}</th>{head}</tr>'
+            f'</thead><tbody>{"".join(body_rows)}</tbody></table></div>')
+
+
+def report_overview_html(rows):
+    """One column per level (all 4 levels always shown); each cell lists that student's mistakes."""
+    head = [f'<th class="lvh" style="--c:{lv["colour"]}">{lv["icon"]} {t("level")} {n}'
+            f'<div class="lv">{html.escape(lv[lang()])}</div></th>' for n, lv in LEVELS.items()]
+    head += [f"<th>{t('r_open')}</th>", f"<th>{t('r_mastered')}</th>"]
     body = []
     for r in rows:
         cells = []
-        for c in codes:
-            cell = r["cells"][c]
-            if cell["status"] == "open":
-                cells.append(f'<td><span class="pill p-open">❌ ×{cell["n"]}</span></td>')
-            elif cell["status"] == "done":
-                cells.append(f'<td><span class="pill p-done">✅ {t("pill_done")}</span></td>')
-            else:
-                cells.append('<td><span class="p-none">—</span></td>')
-        last = nice_time(r["last"]).split(",")[0][:6] if r["last"] else "-"   # e.g. "14 Dec"
-        body.append(
-            f'<tr><td><span class="mini-av">{html.escape(initials(r["name"]))}</span>{html.escape(r["name"])}</td>'
-            + "".join(cells)
-            + f'<td><span class="num red">{r["open"]}</span></td>'
-            f'<td><span class="num green">{r["done"]}</span></td>'
-            f'<td>{"".join(f"<span class=trophy>🏆{n}</span>" for n in sorted(r["levels"])) or "—"}</td>'
-            f'<td>{html.escape(last)}</td></tr>')
-    return (f'<div class="rwrap"><table class="rtable"><thead><tr><th>{t("r_student")}</th>{head}'
-            f'<th>{t("r_open")}</th><th>{t("r_mastered")}</th><th>{t("levels_col")}</th>'
-            f'<th>{t("r_last")}</th></tr></thead><tbody>{"".join(body)}</tbody></table></div>')
+        for n in LEVELS:
+            pills = []
+            if n in r["levels"]:
+                pills.append(f'<span class="trophy">🏆 {t("level_done")}</span>')
+            for c in codes_of_level(n):
+                cell = r["cells"][c]
+                if cell["status"] == "open":
+                    pills.append(f'<span class="pill p-open">❌ {html.escape(short(c))} ×{cell["n"]}</span>')
+                elif cell["status"] == "done":
+                    pills.append(f'<span class="pill p-done">✅ {html.escape(short(c))}</span>')
+            cells.append(f'<td class="lvcell">{"".join(pills) or "<span class=p-none>—</span>"}</td>')
+        body.append(f"<tr>{name_cell(r)}{''.join(cells)}"
+                    f'<td><span class="num red">{r["open"]}</span></td>'
+                    f'<td><span class="num green">{r["done"]}</span></td></tr>')
+    return table_html(head, body)
+
+
+def report_level_html(rows, n):
+    """Detailed table for one level: a column for EVERY misconception in that level."""
+    codes = codes_of_level(n)
+    head = [f"<th>{html.escape(short(c))}</th>" for c in codes]
+    head += [f"<th>{t('r_open')}</th>", f"<th>{t('levels_col')}</th>"]
+    body = []
+    for r in rows:
+        n_open = sum(1 for c in codes if r["cells"][c]["status"] == "open")
+        done = f'<span class="trophy">🏆 {t("level_done")}</span>' if n in r["levels"] else "—"
+        body.append(f"<tr>{name_cell(r)}{''.join(status_cell(r['cells'][c]) for c in codes)}"
+                    f'<td><span class="num red">{n_open}</span></td><td>{done}</td></tr>')
+    return table_html(head, body, LEVELS[n]["colour"])
 
 
 def report_csv(rows):
     out = io.StringIO()
     w = csv.writer(out)
-    codes = used_codes(rows)
-    w.writerow(["Student"] + [SHORT[c][0] for c in codes] + ["Open", "Mastered", "Levels done", "Last active"])
+    codes = [c for n in LEVELS for c in codes_of_level(n)]
+    w.writerow(["Student"] + [f"L{level_of_topic(MISCONCEPTIONS[c]['topics'][0])}: {SHORT[c][0]}" for c in codes]
+               + ["Open", "Mastered", "Levels done", "Last active"])
     for r in rows:
         status = []
         for c in codes:
@@ -1847,10 +1914,6 @@ with st.sidebar:
     chip = f'<span class="memchip">{t("mem_on")}</span>' if memory_on else \
         f'<span class="memchip off">{t("mem_off")}</span>'
     st.markdown(chip, unsafe_allow_html=True)
-    st.write("")
-    st.session_state.topics = st.multiselect(
-        t("topics"), list(TOPICS), default=list(TOPICS),
-        format_func=lambda tp: TOPICS[tp][lang()])
     st.divider()
     st.caption(t("footer"))
 
@@ -1859,7 +1922,7 @@ page_theme(view)
 # ----- Teacher view -----
 if view == "teacher":
     hero("👩‍🏫 " + t("teacher"), t("teacher_title"), "amber")
-    st.caption(t("teacher_caption", space=BATCH_SPACE))
+    st.caption(t("teacher_caption", space=BATCH_SPACE) + "  " + t("t_refresh_hint"))
     if st.button(t("load_batch"), type="primary"):
         batch = get_client().space(BATCH_SPACE)
         with st.spinner(t("asking")):
@@ -1900,7 +1963,14 @@ if view == "teacher":
             st.caption(t("t_attention_none"))
 
         st.subheader("📋 " + t("t_table"))
-        st.markdown(report_table_html(rows), unsafe_allow_html=True)
+        tabs = st.tabs(["📊 " + t("t_overview")] +
+                       [f"{lv['icon']} {t('level')} {n}" for n, lv in LEVELS.items()])
+        with tabs[0]:
+            st.markdown(report_overview_html(rows), unsafe_allow_html=True)
+        for n in LEVELS:
+            with tabs[n]:
+                st.caption(f"{LEVELS[n]['icon']} {LEVELS[n][lang()]} · {LEVELS[n]['desc_' + lang()]}")
+                st.markdown(report_level_html(rows, n), unsafe_allow_html=True)
         st.markdown(f'<div class="legend">{t("t_legend")}</div>', unsafe_allow_html=True)
         st.download_button("⬇️ " + t("t_download"), report_csv(rows),
                            file_name=f"mistakemate_class_report_{date.today().isoformat()}.csv",
@@ -2084,3 +2154,4 @@ if fb:
         st.session_state.feedback = None
         st.session_state.last = None
         st.rerun()
+        

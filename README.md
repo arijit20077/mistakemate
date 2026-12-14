@@ -39,8 +39,9 @@ answer, which lets the tutor tell them apart reliably — no AI guessing needed 
    on the level card in every later session.
 7. **My progress page:** stats, badges, a mistake-journey card per misconception and the full memory
    timeline from Geniffy — including the old notes that `correct()` replaced.
-8. **Teacher view:** a class report built from a shared batch memory — one row per student, one column
-   per misconception (❌ still making it ×n · ✅ mastered · — never made it), levels completed, a
+8. **Teacher view:** a class report built from a shared batch memory — every student who practised gets
+   a row. An **Overview** tab shows all 4 levels side by side, and a tab per level shows one column for
+   every misconception in that level (❌ still making it ×n · ✅ mastered · — never made it), plus a
    "needs attention" list, the most common mistakes, an AI summary from Geniffy, a CSV download for
    Excel, and each student's full report one click away.
 9. **Bengali and English**, switchable at any time. XP, a 🔥 streak, stars and badges keep practice fun.
@@ -54,16 +55,16 @@ All Geniffy code is in [`app.py`](app.py).
 
 | What | Geniffy call | Where in the code |
 |---|---|---|
-| Connect with the API key from `.env` | `Geniffy()` | [`get_client()`](app.py#L570-L572) |
-| One private memory space per student | `client.space("student_<name>")` | [`space_id_for()`](app.py#L575-L577), [`start_session()`](app.py#L1394) |
-| Save each wrong answer **with the misconception behind it** and the date | `memories.add(text, labels=...)` | [`save_memory()`](app.py#L580-L587), called from [`handle_answer()`](app.py#L1489-L1498) |
-| Recap of the student's past at the start of every session | `briefing(cue=...)` | [`start_session()`](app.py#L1396) |
-| Find which mistakes are still open, to choose the level and plan the session | `search(...)` | [`misconception_memories()`](app.py#L603-L613), [`open_misconceptions()`](app.py#L616-L624) |
-| Retire a mastered mistake, keeping the earlier note in history | `memories.correct(id, new_text)` | [`retire_misconception()`](app.py#L627-L645) |
-| Save and recall completed levels | `memories.add(...)` + `search(...)` | [`level_progress()`](app.py#L1417-L1433), [`completed_levels()`](app.py#L1366-L1374) |
-| "My progress" page: mistake journey + memory timeline, including notes replaced by `correct()` | `search(...)` | [`student_progress()`](app.py#L658-L673), [`render_progress()`](app.py#L1704-L1784) |
-| Teacher's class report: one row per student, one column per misconception | shared `client.space("batch_aot_2026")` + `search(...)` | [`batch_records()`](app.py#L676-L719), [`class_report()`](app.py#L722-L756) |
-| Teacher's AI summary of the whole batch | `ask(...)` | [teacher view](app.py#L1859-L1928) |
+| Connect with the API key from `.env` | `Geniffy()` | [`get_client()`](app.py#L574-L576) |
+| One private memory space per student | `client.space("student_<name>")` | [`space_id_for()`](app.py#L579-L581), [`start_session()`](app.py#L1416) |
+| Save each wrong answer **with the misconception behind it** and the date | `memories.add(text, labels=...)` | [`save_memory()`](app.py#L584-L592), called from [`handle_answer()`](app.py#L1515-L1524) |
+| Recap of the student's past at the start of every session | `briefing(cue=...)` | [`start_session()`](app.py#L1418) |
+| Find which mistakes are still open, to choose the level and plan the session | `search(...)` | [`misconception_memories()`](app.py#L608-L618), [`open_misconceptions()`](app.py#L621-L629) |
+| Retire a mastered mistake, keeping the earlier note in history | `memories.correct(id, new_text)` | [`retire_misconception()`](app.py#L632-L650) |
+| Save and recall completed levels | `memories.add(...)` + `search(...)` | [`level_progress()`](app.py#L1443-L1459), [`completed_levels()`](app.py#L1388-L1396) |
+| "My progress" page: mistake journey + memory timeline, including notes replaced by `correct()` | `search(...)` | [`student_progress()`](app.py#L663-L678), [`render_progress()`](app.py#L1734-L1814) |
+| Teacher's class report: one row per student, one column per misconception | shared `client.space("batch_aot_2026")` + `search(...)` | [`batch_records()`](app.py#L681-L739), [`class_report()`](app.py#L742-L778) |
+| Teacher's AI summary of the whole batch | `ask(...)` | [teacher view](app.py#L1922-L1998) |
 
 ## Demo flow (the save-and-return moment)
 1. Start a session as **Priya** → Level 1 opens. Pick **Level 2** and answer `1/2 + 1/3` with `2/5`.
