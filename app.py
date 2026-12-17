@@ -442,6 +442,8 @@ T = {
         "tl_open": "Still practising", "tl_done": "Mastered", "tl_hist": "Replaced by correct()",
         "journey": "Mistake journey",
         "footer": "Built for Studio1 Buildathon 2026 · Memory powered by Geniffy",
+        "sb_tagline": "Learns from your mistakes", "sb_menu": "Menu", "sb_prefs": "Language & memory",
+        "sb_now": "Practising now", "sb_xp": "XP",
         "level": "Level", "choose_level": "Choose your level", "level_done": "Completed",
         "practise_btn": "Practise", "current_btn": "✓ Practising", "to_fix": "{n} to fix",
         "toast_level": "🏆 Level {n} complete! Saved to your memory.",
@@ -568,6 +570,8 @@ T = {
         "tl_open": "অনুশীলন চলছে", "tl_done": "আয়ত্ত", "tl_hist": "correct() দিয়ে বদলানো",
         "journey": "ভুলের যাত্রা",
         "footer": "Studio1 Buildathon 2026-এর জন্য তৈরি · মেমরি: Geniffy",
+        "sb_tagline": "তোমার ভুল থেকে শেখে", "sb_menu": "মেনু", "sb_prefs": "ভাষা ও মেমরি",
+        "sb_now": "এখন অনুশীলন করছে", "sb_xp": "XP",
         "level": "লেভেল", "choose_level": "তোমার লেভেল বেছে নাও", "level_done": "শেষ",
         "practise_btn": "অনুশীলন", "current_btn": "✓ চলছে", "to_fix": "{n}টি ঠিক করতে হবে",
         "toast_level": "🏆 লেভেল {n} শেষ! তোমার মেমরিতে সেভ হলো।",
@@ -1783,7 +1787,82 @@ h1, h2, h3, h4, p, li, label, input, textarea, .hero, .card, .qcard {
 .memchip {display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0;
           border-radius: 999px; padding: 4px 12px; font-size: .82rem; font-weight: 600;}
 .memchip.off {background: #f3f4f6; color: #4b5563; border-color: #d1d5db;}
-[data-testid="stSidebar"] {background: linear-gradient(180deg, #f5f3ff 0%, #fdf4ff 100%);}
+
+/* ---------- Sidebar: dark, professional theme ---------- */
+[data-testid="stSidebar"] {background: linear-gradient(180deg, #161334 0%, #1e1b4b 55%, #2a1650 100%) !important;
+                           border-right: 1px solid rgba(255, 255, 255, .06);}
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] label, [data-testid="stSidebar"] span {color: #e0e7ff;}
+.sb-brand, .sb-label, .sb-user, .sb-foot {font-family: 'Poppins', 'Segoe UI', sans-serif !important;}
+[data-testid="stSidebar"] [data-testid="stTooltipIcon"] svg, [data-testid="stSidebar"] [data-testid="stTooltipHoverTarget"] svg
+    {stroke: #a5b4fc; color: #a5b4fc;}
+[data-testid="stSidebarHeader"] {padding-bottom: 0; height: 2.6rem; min-height: 0;}
+[data-testid="stSidebarCollapseButton"] button, [data-testid="stSidebarCollapseButton"] span {color: #a5b4fc !important;}
+[data-testid="stSidebarUserContent"] {padding-top: 0;}
+[data-testid="stSidebar"] hr {border-color: rgba(255, 255, 255, .08) !important; margin: 12px 0;}
+
+.sb-brand {display: flex; align-items: center; gap: 12px; padding: 4px 4px 18px 4px; margin-bottom: 6px;
+           border-bottom: 1px solid rgba(255, 255, 255, .08);}
+.sb-brand img {width: 46px; height: 46px; border-radius: 13px; box-shadow: 0 6px 18px rgba(139, 92, 246, .45);}
+.sb-name {font-size: 1.32rem; font-weight: 800; color: #ffffff; letter-spacing: -.2px; line-height: 1.15;}
+.sb-name span {background: linear-gradient(90deg, #f472b6, #fbbf24); -webkit-background-clip: text;
+               background-clip: text; color: transparent !important;}
+.sb-tag {font-size: .74rem; color: #a5b4fc !important; font-weight: 500; margin-top: 2px;}
+.sb-label {font-size: .68rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+           color: #818cf8 !important; margin: 16px 0 6px 6px;}
+
+/* Menu: radio buttons turned into navigation rows */
+.st-key-view_radio, .st-key-view_radio [data-testid="stRadio"], .st-key-view_radio [role="radiogroup"],
+.st-key-view_radio [role="radiogroup"] > div {width: 100% !important;}
+.st-key-view_radio [role="radiogroup"] {gap: 4px;}
+.st-key-view_radio [data-testid="stWidgetLabel"] {display: none;}
+.st-key-view_radio [role="radiogroup"] label {width: 100%; padding: 10px 14px; margin: 0 !important; border-radius: 12px;
+    cursor: pointer; border-left: 3px solid transparent; transition: background .15s ease;}
+.st-key-view_radio [role="radiogroup"] label:hover {background: rgba(255, 255, 255, .06);}
+.st-key-view_radio [role="radiogroup"] label:has(input:checked) {
+    background: linear-gradient(90deg, rgba(99, 102, 241, .45), rgba(139, 92, 246, .18));
+    border-left-color: #a78bfa; box-shadow: 0 4px 14px rgba(0, 0, 0, .25);}
+.st-key-view_radio [role="radiogroup"] label p {font-size: .98rem; font-weight: 500; color: #c7d2fe !important;}
+.st-key-view_radio [role="radiogroup"] label:has(input:checked) p {color: #ffffff !important; font-weight: 700;}
+/* hide the round radio dots (new and older Streamlit versions) */
+.st-key-view_radio [data-testid="stRadioOption"] > div > div:first-child,
+.st-key-view_radio label[data-baseweb="radio"] > div:first-child {display: none !important;}
+
+/* Language: a two-button segmented switch */
+.st-key-lang_radio, .st-key-lang_radio [data-testid="stRadio"] {width: 100% !important;}
+.st-key-lang_radio [data-testid="stWidgetLabel"] p {font-size: .8rem; color: #a5b4fc !important;}
+.st-key-lang_radio [role="radiogroup"] {display: flex; flex-wrap: nowrap; gap: 4px; width: 100%; padding: 4px;
+    background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px;}
+.st-key-lang_radio [role="radiogroup"] > div {flex: 1;}
+.st-key-lang_radio [role="radiogroup"] label {flex: 1; width: 100%; justify-content: center; margin: 0 !important;
+    padding: 6px 8px; border-radius: 9px; cursor: pointer;}
+.st-key-lang_radio [role="radiogroup"] label > div {justify-content: center; width: 100%;}
+.st-key-lang_radio [role="radiogroup"] label:has(input:checked) {background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    box-shadow: 0 3px 10px rgba(99, 102, 241, .45);}
+.st-key-lang_radio [role="radiogroup"] label p {font-weight: 600; font-size: .88rem; color: #c7d2fe !important;}
+.st-key-lang_radio [role="radiogroup"] label:has(input:checked) p {color: #ffffff !important;}
+.st-key-lang_radio [data-testid="stRadioOption"] > div > div:first-child,
+.st-key-lang_radio label[data-baseweb="radio"] > div:first-child {display: none !important;}
+
+/* Memory switch card */
+.st-key-sb_memory {background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .09);
+                   border-radius: 14px; padding: 12px 12px 10px 12px; gap: 8px;}
+.st-key-sb_memory [data-testid="stWidgetLabel"] p, .st-key-sb_memory label p {color: #ffffff !important; font-weight: 600;}
+.st-key-sb_memory svg, .st-key-sb_memory .stTooltipIcon button {color: #a5b4fc;}
+.st-key-sb_memory label:not(:has(input:checked)) > span + div {background: rgba(255, 255, 255, .28) !important;}
+[data-testid="stSidebar"] .memchip {background: rgba(16, 185, 129, .14); color: #6ee7b7 !important;
+                                    border-color: rgba(52, 211, 153, .35);}
+[data-testid="stSidebar"] .memchip.off {background: rgba(255, 255, 255, .06); color: #cbd5e1 !important;
+                                        border-color: rgba(255, 255, 255, .15);}
+
+/* "Practising now" student card */
+.sb-user {display: flex; align-items: center; gap: 10px; background: rgba(255, 255, 255, .05);
+          border: 1px solid rgba(255, 255, 255, .09); border-radius: 14px; padding: 10px 12px; margin-top: 6px;}
+.sb-user .avatar {width: 38px; height: 38px; font-size: .95rem; margin: 0;}
+.sb-user .nm {color: #ffffff !important; font-weight: 700; font-size: .95rem; line-height: 1.2;}
+.sb-user .sub {color: #a5b4fc !important; font-size: .74rem;}
+
+.sb-foot {font-size: .72rem; color: #8b8fc7 !important; line-height: 1.5; padding: 4px 6px 0 6px;}
+.sb-foot b {color: #c7d2fe !important; font-weight: 600;}
 .hero.teal {background: linear-gradient(135deg, #0f766e 0%, #059669 55%, #65a30d 100%);
             box-shadow: 0 12px 30px rgba(5, 150, 105, .25);}
 .hero.amber {background: linear-gradient(135deg, #c2410c 0%, #ea580c 50%, #db2777 100%);
@@ -2194,22 +2273,64 @@ def report_csv(rows):
     return out.getvalue().encode("utf-8-sig")   # utf-8-sig so Excel shows Bengali names correctly
 
 
+# The MistakeMate logo: an "M" on a purple tile with a gold tick (a mistake turned into a right answer)
+LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#6366f1"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ec4899"/>
+</linearGradient></defs>
+<rect width="48" height="48" rx="13" fill="url(#g)"/>
+<path d="M12 33V15l12 12 12-12v18" fill="none" stroke="#fff" stroke-width="4.5"
+      stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="38" cy="38" r="8.5" fill="#fbbf24" stroke="#1e1b4b" stroke-width="2.5"/>
+<path d="M34.2 38.2l2.6 2.6 4.6-5" fill="none" stroke="#1e1b4b" stroke-width="2.4"
+      stroke-linecap="round" stroke-linejoin="round"/>
+</svg>"""
+LOGO_URI = "data:image/svg+xml;base64," + base64.b64encode(LOGO_SVG.encode("utf-8")).decode()
+
+def sidebar_user():
+    """The small 'Practising now' card in the sidebar: name, level and XP of the current student."""
+    if st.session_state.get("student") and st.session_state.get("question"):
+        who = st.session_state.student
+        sb_user_slot.markdown(
+            f'<div class="sb-user"><span class="avatar">{html.escape(initials(who))}</span>'
+            f'<div><div class="nm">{html.escape(who)}</div>'
+            f'<div class="sub">{t("sb_now")} · {t("level")} {st.session_state.get("level", 1)} · '
+            f'{st.session_state.get("xp", 0)} {t("sb_xp")}</div></div></div>', unsafe_allow_html=True)
+
+
+# The language switch sits lower in the sidebar, so read its value first: every label above it is translated
+st.session_state.lang = "bn" if st.session_state.get("lang_radio") == "বাংলা" else "en"
+
 with st.sidebar:
-    st.markdown("## 🧠 MistakeMate")
-    choice = st.radio("Language / ভাষা", ["English", "বাংলা"], horizontal=True)
-    st.session_state.lang = "bn" if choice == "বাংলা" else "en"
+    # Brand: logo + app name + tagline
+    st.markdown(f'<div class="sb-brand"><img src="{LOGO_URI}" alt="MistakeMate logo">'
+                f'<div><div class="sb-name">Mistake<span>Mate</span></div>'
+                f'<div class="sb-tag">{t("sb_tagline")}</div></div></div>', unsafe_allow_html=True)
+
+    # Menu
+    st.markdown(f'<div class="sb-label">{t("sb_menu")}</div>', unsafe_allow_html=True)
     views = {t("student"): "student", t("progress"): "progress", t("teacher"): "teacher"}
-    icons = {"student": "🎓 ", "progress": "📈 ", "teacher": "👩‍🏫 "}
+    icons = {"student": "🎓  ", "progress": "📈  ", "teacher": "👩‍🏫  "}
     view_label = st.radio(t("view"), list(views), format_func=lambda v: icons[views[v]] + v,
-                          key="view_radio")
+                          key="view_radio", label_visibility="collapsed")
     view = views[view_label]
+
+    # Who is practising right now (filled in by sidebar_user() once a session has started)
+    sb_user_slot = st.empty()
+
+    # Settings: language + memory switch
+    st.markdown(f'<div class="sb-label">{t("sb_prefs")}</div>', unsafe_allow_html=True)
+    choice = st.radio("Language / ভাষা", ["English", "বাংলা"], horizontal=True, key="lang_radio",
+                      label_visibility="collapsed")
+    st.session_state.lang = "bn" if choice == "বাংলা" else "en"
+    sidebar_user()
+    with st.container(key="sb_memory"):
+        memory_on = st.toggle(t("memory_toggle"), value=True, help=t("memory_help"))
+        chip = f'<span class="memchip">{t("mem_on")}</span>' if memory_on else \
+            f'<span class="memchip off">{t("mem_off")}</span>'
+        st.markdown(chip, unsafe_allow_html=True)
     st.divider()
-    memory_on = st.toggle(t("memory_toggle"), value=True, help=t("memory_help"))
-    chip = f'<span class="memchip">{t("mem_on")}</span>' if memory_on else \
-        f'<span class="memchip off">{t("mem_off")}</span>'
-    st.markdown(chip, unsafe_allow_html=True)
-    st.divider()
-    st.caption(t("footer"))
+    st.markdown(f'<div class="sb-foot">{t("footer")}</div>', unsafe_allow_html=True)
 
 page_theme(view)
 
@@ -2350,6 +2471,7 @@ c_name, c_btn = st.columns([3, 1], vertical_alignment="bottom")
 name = c_name.text_input(t("name"), value=st.session_state.get("student", ""), placeholder=t("name_ph"))
 if c_btn.button(t("start"), type="primary", disabled=not name.strip(), width="stretch"):
     start_session(name.strip(), memory_on)
+    sidebar_user()
 show_toasts()
 
 if "student" in st.session_state and "level_correct" not in st.session_state:
