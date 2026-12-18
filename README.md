@@ -136,7 +136,7 @@ Never commit `.env`. On Streamlit Cloud, put the same keys in **App settings →
 - [x] Geniffy is used in the core flow, with links to the files above
 - [x] The 3-minute video and the slides (PDF) are linked
 - [x] `.env.example` is included and no keys are committed
-- [ ] The developer feedback form is submitted
+- [x] The developer feedback form is submitted
 
 ---
 
