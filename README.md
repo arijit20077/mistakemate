@@ -73,7 +73,7 @@ More Geniffy calls:
 
 ## Built with Geniffy (MCP)
 
-My coding agent, GitHub Copilot in VS Code (Agent mode), is connected to Geniffy over MCP at `https://api.geniffy.com/mcp`. I connected it on 25 December 2026, after the online round, for my final-day work. It saves project notes to Geniffy and recalls them in a new chat.
+My coding agent, GitHub Copilot in VS Code (Agent mode), is connected to Geniffy over MCP at `https://api.geniffy.com/mcp`. I connected it on 25 December 2026, after the online round, for my final-day work.
 
 ![Copilot connected to Geniffy over MCP](docs/mcp-proof.png)
 
