@@ -70,6 +70,13 @@ More Geniffy calls:
 - **Spaces:** one private space per student (`student_<name>`), plus one shared batch space for the teacher report
 - **Data:** test data only (made-up student names), each student's memory kept separate, and "Forget me" supported through the teacher's **Remove student** button
 
+
+## Built with Geniffy (MCP)
+
+My coding agent, GitHub Copilot in VS Code (Agent mode), is connected to Geniffy over MCP at `https://api.geniffy.com/mcp`. I connected it on 25 December 2026, after the online round, for my final-day work. It saves project notes to Geniffy and recalls them in a new chat.
+
+![Copilot connected to Geniffy over MCP](docs/mcp-proof.png)
+
 ## Impact
 
 - A mistake is no longer just "wrong": it is one of **18 named misconceptions**, and it keeps coming back until the student fixes it.
