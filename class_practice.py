@@ -446,6 +446,8 @@ def _pick_topic(board, cls):
 
 def _check(q, answer):
     sset = st.session_state.cp_set
+    if sset["checked"] or len(sset["results"]) > sset["i"]:
+        return                      # a double click: this question is already answered
     if q["type"] == "mcq":
         ok = answer == str(q["ans"])
     else:
@@ -490,8 +492,11 @@ def ring_svg(pct, colour):
             f'font-family="Poppins, sans-serif">{pct}%</text></svg>')
 
 
-def _next():
-    sset = st.session_state.cp_set
+def _next(i):
+    """Go to the next question. A second quick click on the same button is ignored."""
+    sset = st.session_state.get("cp_set")
+    if not sset or sset["i"] != i or not sset["checked"]:
+        return
     sset["i"] += 1
     sset["checked"] = False
 
@@ -500,6 +505,11 @@ def _quiz(board, cls, ti):
     sset = st.session_state.cp_set
     colour = bcol(board)
     lang = _lang()
+    done = len(sset["results"])      # safety: keep the question number and the answers in step
+    want = done - 1 if sset["checked"] and done else done
+    if sset["i"] != want:
+        sset["i"] = min(want, len(sset["qs"]) - 1)
+        sset["checked"] = sset["i"] < done
     i, qs = sset["i"], sset["qs"]
     q = qs[i]
     en, bn, _ = topics_for(board, cls)[ti]
@@ -565,7 +575,7 @@ def _quiz(board, cls, ti):
     with st.expander("📐 " + s("how"), expanded=not res["ok"]):
         st.markdown(q["how_" + lang])
     last = i + 1 >= len(qs)
-    st.button(s("finish") if last else s("next"), key=f"cp_next_{i}", type="primary", width="stretch", on_click=_next)
+    st.button(s("finish") if last else s("next"), key=f"cp_next_{i}", type="primary", width="stretch", on_click=_next, args=(i,))
 
 
 def _result(board, cls, ti):
