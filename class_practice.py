@@ -109,7 +109,7 @@ S = {
         "indep": "MistakeMate is an independent learning project. It is not affiliated with or endorsed by WBBPE, WBBSE, CBSE or CISCE; board names and logos belong to their owners.", "w4": "MistakeMate remembers your mistakes", "step_board": "Step 1 · Choose your board", "step_class": "Step 2 · Choose your class",
         "step_topic": "Step 3 · Choose a chapter", "class": "Class", "topics": "chapters", "choose": "Choose",
         "back": "← Back", "mode": "Question type", "mixed": "Mixed", "mcq": "MCQ", "int": "Integer",
-        "mcq_short": "MCQ", "int_short": "Integer", "start": "Start practice  →", "q_of": "Question {i} of {n}",
+        "mcq_short": "MCQ", "int_short": "Integer", "start": "Start practice  →", "need_login": "Please sign in above first - then pick a chapter to start.", "q_of": "Question {i} of {n}",
         "pick": "Choose one answer:", "type_int": "Type your answer (a whole number):", "check": "Check answer",
         "next": "Next question ➜", "finish": "See my result  →", "quit": "✖ Stop this set",
         "right": "Correct! Well done.", "wrong": "Not quite. The correct answer is **{a}**.", "how": "How to solve",
@@ -135,7 +135,7 @@ S = {
         "indep": "MistakeMate একটি স্বাধীন শিক্ষা প্রকল্প। এটি WBBPE, WBBSE, CBSE বা CISCE-এর সঙ্গে যুক্ত বা তাদের অনুমোদিত নয়; বোর্ডের নাম ও লোগো তাদের নিজস্ব।", "w4": "MistakeMate তোমার ভুল মনে রাখে", "step_board": "ধাপ 1 · তোমার বোর্ড বেছে নাও", "step_class": "ধাপ 2 · তোমার শ্রেণি বেছে নাও",
         "step_topic": "ধাপ 3 · একটি অধ্যায় বেছে নাও", "class": "শ্রেণি", "topics": "টি অধ্যায়", "choose": "বেছে নাও",
         "back": "← ফিরে যাও", "mode": "প্রশ্নের ধরন", "mixed": "মিশ্র", "mcq": "MCQ", "int": "পূর্ণসংখ্যা",
-        "mcq_short": "MCQ", "int_short": "পূর্ণসংখ্যা", "start": "অনুশীলন শুরু করো  →", "q_of": "প্রশ্ন {i} / {n}",
+        "mcq_short": "MCQ", "int_short": "পূর্ণসংখ্যা", "start": "অনুশীলন শুরু করো  →", "need_login": "আগে উপরে লগইন করো - তারপর একটি অধ্যায় বেছে শুরু করো।", "q_of": "প্রশ্ন {i} / {n}",
         "pick": "একটি উত্তর বেছে নাও:", "type_int": "তোমার উত্তর লেখো (পূর্ণসংখ্যা):", "check": "উত্তর মিলিয়ে দেখো",
         "next": "পরের প্রশ্ন ➜", "finish": "আমার ফল দেখো  →", "quit": "✖ এই সেট বন্ধ করো",
         "right": "একদম ঠিক! দারুণ।", "wrong": "হয়নি। সঠিক উত্তর **{a}**।", "how": "কীভাবে সমাধান করবে",
@@ -413,9 +413,12 @@ def _pick_topic(board, cls):
     st.markdown(f'<div class="bookline">{icon("book", 16, colour)} {s("book")}: <b>{html.escape(BOOKS[board][cls])}</b></div>',
                 unsafe_allow_html=True)
     if HOOKS.get("login"):
-        HOOKS["login"]()            # one sign-in with a student ID (from app.py)
+        signed = bool(HOOKS["login"]())   # one sign-in with a student ID (from app.py)
         c_mode = st.container()
+        if not signed:
+            st.info(s("need_login"))
     else:
+        signed = True
         c_name, c_mode = st.columns([2, 3], vertical_alignment="bottom")
         c_name.text_input(s("your_name"), key="cp_name", placeholder=s("name_ph"))
     modes = {"mixed": s("mixed"), "mcq": s("mcq"), "int": s("int")}
@@ -440,8 +443,11 @@ def _pick_topic(board, cls):
                             f'<div class="nm">{html.escape(bn if _lang() == "bn" else en)}</div>{chips}</div>',
                             unsafe_allow_html=True)
                 can = bool(types) and (kind != "int" or "int" in types)
+                tip = None if can else (s("only_mcq") if types else s("no_quiz"))
+                if can and not signed:
+                    can, tip = False, s("need_login")
                 st.button(s("start"), key=f"cp_t_{ti}", width="stretch", disabled=not can,
-                          help=None if can else (s("only_mcq") if types else s("no_quiz")), on_click=_start_set, args=(board, cls, ti, kind))
+                          help=tip, on_click=_start_set, args=(board, cls, ti, kind))
 
 
 def _check(q, answer):

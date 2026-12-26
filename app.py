@@ -24,6 +24,7 @@ import io
 import os
 import random
 import secrets
+import sys
 import time
 import uuid
 import re
@@ -37,6 +38,34 @@ from geniffy import Geniffy
 
 import class_practice          # "Practice by Class" page: Board -> Class -> Topic (class_practice.py)
 import teacher_report          # Teacher dashboard for Practice by Class + Excel report (teacher_report.py)
+import question_bank
+
+
+def _fresh_helpers():
+    """After a git push, Streamlit Cloud can keep the OLD helper files in memory while app.py is new, which gives a
+    TypeError. Reload question_bank, class_practice and teacher_report (in that order) whenever a file on disk is
+    newer than the copy in memory, or the copy in memory was loaded by an older app.py."""
+    import importlib
+    with _HELPER_LOCK:
+        mods = (question_bank, class_practice, teacher_report)
+        stale = False
+        for mod in mods:
+            try:
+                stale = stale or getattr(mod, "_mm_mtime", None) != os.path.getmtime(mod.__file__)
+            except (OSError, TypeError):
+                pass
+        if stale:
+            for mod in mods:
+                fresh = importlib.reload(mod)
+                fresh._mm_mtime = os.path.getmtime(fresh.__file__)
+
+
+import threading as _threading
+_HELPER_LOCK = _threading.Lock()
+try:
+    _fresh_helpers()
+except Exception as _err:           # never stop the app over this; the log says why
+    print(f"[MistakeMate] reloading helper files failed - {type(_err).__name__}: {_err}", file=sys.stderr, flush=True)
 
 load_dotenv()
 
@@ -397,7 +426,9 @@ T = {
         "id_new": "{name} is new here. Register once and you will get your own student ID.",
         "id_claim": "I practised as {name} before student IDs existed - keep my old history with my new ID",
         "id_register": "Register and get my ID", "id_switch": "Switch student",
-        "id_down": "Could not reach Geniffy memory right now. You can still practise, but nothing will be saved.",
+        "id_down": "Sorry, we could not open the student list just now. Please press Try again in a minute, or practise now without saving.",
+        "prob_title": "Recent memory problems",
+        "prob_help": "What went wrong when students signed in or registered on this server (names and numbers hidden). Also in Manage app > Logs.",
         "id_offline": "Practise without saving", "id_your": "Your student ID",
         "id_write": "Write this down! You need it every time you sign in (your teacher can also see it).",
         "id_ok": "I've written it down", "id_old": "old account", "id_nosave": "not saved",
@@ -568,7 +599,9 @@ T = {
         "id_new": "{name} এখানে নতুন। একবার নথিভুক্ত হও, তুমি নিজের স্টুডেন্ট আইডি পাবে।",
         "id_claim": "আইডি চালু হওয়ার আগে আমি {name} নামে অনুশীলন করেছি - আমার পুরোনো ইতিহাস নতুন আইডিতে রেখে দাও",
         "id_register": "নথিভুক্ত হও, আইডি নাও", "id_switch": "অন্য ছাত্র/ছাত্রী",
-        "id_down": "এখন Geniffy মেমরিতে পৌঁছানো যাচ্ছে না। অনুশীলন করতে পারো, কিন্তু কিছু সংরক্ষিত হবে না।",
+        "id_down": "দুঃখিত, এই মুহূর্তে ছাত্রছাত্রীদের তালিকা খোলা গেল না। এক মিনিট পরে আবার চেষ্টা করো চাপো, অথবা এখন সংরক্ষণ ছাড়াই অনুশীলন করো।",
+        "prob_title": "সাম্প্রতিক মেমরি সমস্যা",
+        "prob_help": "এই সার্ভারে ছাত্রছাত্রীদের লগইন বা রেজিস্ট্রেশনের সময় কী ভুল হয়েছে (নাম ও নম্বর লুকানো)। Manage app > Logs-এও আছে।",
         "id_offline": "সংরক্ষণ ছাড়াই অনুশীলন করো", "id_your": "তোমার স্টুডেন্ট আইডি",
         "id_write": "এটা লিখে রাখো! প্রতিবার ঢোকার সময় লাগবে (শিক্ষকও দেখতে পান)।",
         "id_ok": "লিখে রেখেছি", "id_old": "পুরোনো অ্যাকাউন্ট", "id_nosave": "সংরক্ষিত নয়",
@@ -764,7 +797,7 @@ def forget_student(name, batch_ids, board="-", cls="-", reason=""):
     batch = client.space(BATCH_SPACE)
     for mid in batch_ids:
         try:
-            batch.memories.delete(mid)
+            _drop(batch, mid)
         except Exception:
             pass
     save_memory(batch, f"[{name}] [session] [removed] On {date.today().isoformat()}, student {name} was "
@@ -947,25 +980,72 @@ def _clean(v):
     return " ".join(str(v or "").replace("|", "/").split())
 
 
-def _reg_entry(m):
-    source = getattr(m, "source", None)
-    labels = getattr(source, "labels", None) or {}
+def _problems():
+    return _problem_log()
+
+
+@st.cache_resource
+def _problem_log():
+    return []                 # recent Geniffy problems on this server, for the Teacher page (no private details)
+
+
+def log_problem(where, err, *private):
+    """Write the real reason to the app log (Manage app > Logs on Streamlit Cloud) and keep it for the Teacher page.
+    Names, mobile numbers and addresses are blanked out first."""
+    msg = f"{type(err).__name__}: {err}"
+    for p in private:
+        if p:
+            msg = msg.replace(str(p), "<hidden>")
+    msg = re.sub(r"\d{6,}", "<number>", msg)[:300]
+    stamp = datetime.now(timezone.utc).isoformat()
+    print(f"[MistakeMate] {where} failed - {msg}", file=sys.stderr, flush=True)
+    log = _problems()
+    log.append({"ts": stamp, "where": where, "msg": msg})
+    del log[:-20]
+
+
+def _fields_from(labels, blob):
     labels = labels if isinstance(labels, dict) else {}
-    blob = f'{getattr(source, "title", "") or ""} {getattr(m, "text", "") or ""}'
-    if labels.get("event") != "registered" and "[registry]" not in blob:
-        return None
 
     def part(key, lab):
         v = labels.get(lab)
         if v:
             return str(v).strip()
-        hit = re.search(rf"\|\| {key}=(.*?) \|\|", blob)
+        hit = re.search(rf"\|\| {key}=(.*?) \|\|", blob or "")
         return hit.group(1).strip() if hit else ""
-    sid, name, key = norm_id(part("id", "sid")), part("name", "reg_name"), part("key", "student")
-    if not (sid and name and key):
+    return {"id": norm_id(part("id", "sid")), "name": part("name", "reg_name"), "key": part("key", "student"),
+            "mobile": part("mobile", "mobile"), "address": part("address", "address")}
+
+
+def _reg_entry(m):
+    """A registration read from a search result (older Geniffy clients without sources)."""
+    source = getattr(m, "source", None)
+    labels = getattr(source, "labels", None) or {}
+    blob = f'{getattr(source, "title", "") or ""} {getattr(m, "text", "") or ""}'
+    if (labels.get("event") if isinstance(labels, dict) else None) != "registered" and "[registry]" not in blob:
         return None
-    return {"id": sid, "name": name, "key": key, "ts": ts_of(m), "mobile": part("mobile", "mobile"),
-            "address": part("address", "address"), "mids": {getattr(m, "id", None)} - {None}}
+    e = _fields_from(labels, blob)
+    if not (e["id"] and e["name"] and e["key"]):
+        return None
+    return dict(e, ts=ts_of(m), mids={getattr(m, "id", None)} - {None}, srcs=set())
+
+
+def _src_entry(reg, s):
+    """A registration read from a saved source: its labels, or its exact saved words if labels are missing."""
+    labels = getattr(s, "labels", None) or {}
+    e = _fields_from(labels, "")
+    if not (e["id"] and e["name"] and e["key"]):
+        title = getattr(s, "title", "") or ""
+        if labels.get("event") not in (None, "", "registered") or (labels and "[registry]" not in title):
+            return None
+        try:
+            e = _fields_from(labels, reg.sources.text(s.id))
+        except Exception as err:
+            log_problem("reading a registration", err)
+            return None
+        if not (e["id"] and e["name"] and e["key"]):
+            return None
+    return dict(e, ts=str(getattr(s, "added_at", "") or ""), mids=set(), srcs={s.id})
 
 
 def _add_entries(found):
@@ -973,6 +1053,7 @@ def _add_entries(found):
         old = _REG.get(e["id"])
         if old:
             old["mids"] = set(old.get("mids", ())) | e["mids"]
+            old["srcs"] = set(old.get("srcs", ())) | e["srcs"]
             for k in ("mobile", "address"):
                 old[k] = old.get(k) or e[k]
         else:
@@ -980,14 +1061,27 @@ def _add_entries(found):
 
 
 def load_registry(force=False, extra_query=None):
-    """Registered students (ID -> entry). Read from Geniffy at most every 30 seconds unless forced."""
+    """Registered students (ID -> entry). Read from Geniffy at most every 30 seconds unless forced.
+    Reads the saved notes themselves (sources), so a student who registered a second ago is found and there is
+    no 50-result limit. Falls back to search on a Geniffy client without sources."""
     if force or extra_query or time.time() - st.session_state.get("_reg_at", 0) > 30:
         reg = get_client().space(REG_SPACE)
-        queries = ["[registry] student registered with a student ID", "student registered name id mobile address"]
-        if extra_query:
-            queries.insert(0, extra_query)
-        for query in queries:
-            _add_entries(e for m in reg.search(query, limit=SEARCH_LIMIT) if (e := _reg_entry(m)))
+        if hasattr(reg, "sources"):
+            cursor = 0
+            for _ in range(50):                       # up to 5,000 students
+                page = reg.sources.list(limit=100, cursor=cursor)
+                known = {s for e in _REG.values() for s in e.get("srcs", ())}
+                _add_entries(e for s in page.sources
+                             if getattr(s, "id", None) not in known and (e := _src_entry(reg, s)))
+                cursor = getattr(page, "next", None)
+                if cursor is None:
+                    break
+        else:
+            queries = ["[registry] student registered with a student ID", "student registered name id mobile address"]
+            if extra_query:
+                queries.insert(0, extra_query)
+            for query in queries:
+                _add_entries(e for m in reg.search(query, limit=SEARCH_LIMIT) if (e := _reg_entry(m)))
         st.session_state._reg_at = time.time()
     return _REG
 
@@ -996,7 +1090,7 @@ def find_student(name, sid):
     """The registered student with this ID, only if the name matches too."""
     e = _REG.get(sid)
     if not e:
-        e = load_registry(extra_query=f"[registry] id={sid} name={name}").get(sid)
+        e = load_registry(force=True).get(sid)
     return e if e and e["name"].lower() == name.lower() else None
 
 
@@ -1006,23 +1100,32 @@ def register_student(name, mobile, address, claim_old=False):
     reg = load_registry(force=True)
     for _ in range(40):
         sid = f"MM-{secrets.randbelow(9000) + 1000}"
-        if sid in reg:
-            continue
-        clash = [e for m in reg_space.search(f"[registry] id={sid}", limit=10) if (e := _reg_entry(m)) and e["id"] == sid]
-        if not clash:
+        if sid not in reg:
             break
     else:
         raise RuntimeError("no free student ID")
     name, address = _clean(name), _clean(address)
     key = name if claim_old else f"{name} ({sid})"
-    src = save_memory(reg_space, f"[registry] [{key}] Student registered with a student ID. || name={name} || id={sid} || "
-                                 f"key={key} || mobile={mobile} || address={address} ||",
-                      event="registered", student=key, sid=sid, reg_name=name, mobile=mobile, address=address)
-    mid = getattr(src, "id", None)
+    text = (f"[registry] [{key}] Student registered with a student ID. || name={name} || id={sid} || "
+            f"key={key} || mobile={mobile} || address={address} ||")
+    labels = {"event": "registered", "student": key, "sid": sid, "reg_name": name, "mobile": mobile, "address": address}
+    try:
+        src = reg_space.memories.add(text, labels=labels, external_id=f"mm-reg-{sid}")
+    except Exception as err:            # labels or external_id refused: the saved words still hold everything
+        log_problem("saving a registration with labels", err, name, mobile, address)
+        src = reg_space.memories.add(text)
     entry = {"id": sid, "name": name, "key": key, "ts": datetime.now().astimezone().isoformat(),
-             "mobile": mobile, "address": address, "mids": {mid} - {None}}
+             "mobile": mobile, "address": address, "mids": set(), "srcs": {getattr(src, "id", None)} - {None}}
     _REG[sid] = entry
     return entry
+
+
+def _drop(space, ident):
+    """Delete a saved note by its source id (text) or one memory by its memory id (number)."""
+    if isinstance(ident, int) or str(ident).isdigit():
+        space.memories.delete(int(ident))
+    elif hasattr(space, "sources"):
+        space.sources.delete(str(ident))
 
 
 def forget_registration(key):
@@ -1032,14 +1135,19 @@ def forget_registration(key):
         load_registry(force=True, extra_query=f"[registry] [{key}]")
         for sid, e in list(_REG.items()):
             if e["key"].lower() == key.lower():
-                for mid in e.get("mids", ()):
+                for ident in set(e.get("srcs", ())) | set(e.get("mids", ())):
                     try:
-                        reg_space.memories.delete(mid)
+                        _drop(reg_space, ident)
+                    except Exception as err:
+                        log_problem("deleting a registration", err, e["name"], e.get("mobile"), e.get("address"))
+                if hasattr(reg_space, "sources"):
+                    try:
+                        reg_space.sources.delete(external_id=f"mm-reg-{sid}")
                     except Exception:
                         pass
                 _REG.pop(sid, None)
-    except Exception:
-        pass
+    except Exception as err:
+        log_problem("removing a registration", err, key)
 
 
 def display_name(key):
@@ -1129,7 +1237,8 @@ def student_login(prefix):
                 else:
                     try:
                         e = find_student(name, sid)
-                    except Exception:
+                    except Exception as err:
+                        log_problem("student sign-in", err, name)
                         lg["down"] = True
                         st.rerun()
                     if e:
@@ -1166,7 +1275,8 @@ def student_login(prefix):
                             claim = False          # someone already kept the old history for this name
                             toast(t("id_claim_taken", name=name))
                         e = register_student(name, mobile, address, claim)
-                    except Exception:
+                    except Exception as err:
+                        log_problem("student registration", err, name, mobile, address, mobile_raw)
                         lg["down"] = True
                         st.rerun()
                     st.session_state.me = dict(_public(e), new=True)
@@ -3084,6 +3194,12 @@ if view == "teacher":
                 st.caption(t("t_empty"))
             show_removed(data.get("removed", []))
             show_registry(data.get("registry", {}))
+            probs = list(_problems())
+            if probs:
+                st.subheader(t("prob_title"))
+                st.caption(t("prob_help"))
+                st.markdown("".join(f'<div class="tr-muted">{html.escape(nice_time(p["ts"]))} - <b>{html.escape(p["where"])}</b>: '
+                                    f'{html.escape(p["msg"])}</div>' for p in reversed(probs)), unsafe_allow_html=True)
     show_toasts()
     st.stop()
 
