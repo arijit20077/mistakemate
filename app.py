@@ -445,7 +445,13 @@ T = {
         "t_remove": "Remove a student", "t_remove_pick": "Choose the student to remove",
         "t_remove_confirm": "I understand this permanently deletes {name}'s memory and report.",
         "t_remove_what": "This deletes ALL of {name}'s saved work: Practice by Class scores and wrong answers, "
-                         "Mistake Coach mistakes and badges, and their Geniffy memory. {name} disappears from both reports.",
+                         "Mistake Coach mistakes and badges, and their Geniffy memory. {name} disappears from both reports. "
+                         "Only their name, board, class and your reason are kept, in the Removed students list.",
+        "t_reason": "Reason for removing", "t_reason_ph": "e.g. Left the school / test account / moved to another batch",
+        "t_reason_need": "Type the reason first - then you can remove.", "t_removed_list": "Removed students",
+        "t_removed_none": "No students removed yet.", "t_r_name": "Student", "t_r_board": "Board", "t_r_class": "Class",
+        "t_r_when": "Removed on",
+        "t_removed_old": "Students removed before this list was added had no reason saved, so they are not shown here.",
         "t_remove_btn": "🗑️ Remove student", "t_removed": "🗑️ {name} was removed from the class report.",
         "t_remove_help": "Use this for test students or students who have left. It cannot be undone.",
         "tl_open": "Still practising", "tl_done": "Mastered", "tl_hist": "Replaced by correct()",
@@ -579,7 +585,13 @@ T = {
         "t_remove": "ছাত্র/ছাত্রী মুছে ফেলো", "t_remove_pick": "কাকে মুছবে বেছে নাও",
         "t_remove_confirm": "আমি বুঝেছি: এতে {name}-এর মেমরি আর রিপোর্ট চিরতরে মুছে যাবে।",
         "t_remove_what": "এতে {name}-এর সব কাজ মুছে যাবে: শ্রেণি অনুযায়ী অনুশীলনের স্কোর ও ভুল উত্তর, ভুল-সংশোধন কোচের ভুল ও ব্যাজ, "
-                         "আর Geniffy মেমরি। {name} দুটো রিপোর্ট থেকেই সরে যাবে।",
+                         "আর Geniffy মেমরি। {name} দুটো রিপোর্ট থেকেই সরে যাবে। শুধু নাম, বোর্ড, শ্রেণি আর তোমার কারণ "
+                         "“মুছে ফেলা ছাত্রছাত্রী” তালিকায় থাকবে।",
+        "t_reason": "মুছে ফেলার কারণ", "t_reason_ph": "যেমন: স্কুল ছেড়ে দিয়েছে / টেস্ট অ্যাকাউন্ট / অন্য ব্যাচে গেছে",
+        "t_reason_need": "আগে কারণ লেখো - তারপর মুছতে পারবে।", "t_removed_list": "মুছে ফেলা ছাত্রছাত্রী",
+        "t_removed_none": "এখনও কাউকে মোছা হয়নি।", "t_r_name": "ছাত্র/ছাত্রী", "t_r_board": "বোর্ড", "t_r_class": "শ্রেণি",
+        "t_r_when": "মোছার তারিখ",
+        "t_removed_old": "এই তালিকা যোগ হওয়ার আগে যাদের মোছা হয়েছিল, তাদের কারণ সংরক্ষিত নেই, তাই তারা এখানে নেই।",
         "t_remove_btn": "🗑️ মুছে ফেলো", "t_removed": "🗑️ {name}-কে ক্লাস রিপোর্ট থেকে মুছে ফেলা হয়েছে।",
         "t_remove_help": "টেস্ট বা চলে যাওয়া ছাত্রছাত্রীদের জন্য। এটা আর ফেরানো যাবে না।",
         "tl_open": "অনুশীলন চলছে", "tl_done": "আয়ত্ত", "tl_hist": "correct() দিয়ে বদলানো",
@@ -660,7 +672,7 @@ def save_memory(mem, text, code=None, external_id=None, **extra_labels):
         return mem.memories.add(text)
 
 
-def forget_student(name, batch_ids):
+def forget_student(name, batch_ids, board="-", cls="-", reason=""):
     """Teacher's "Remove student": erase the student's own memory space and their notes in the
     batch space, and leave a "removed" note so any note that was missed stays hidden."""
     client = get_client()
@@ -692,7 +704,8 @@ def forget_student(name, batch_ids):
         except Exception:
             pass
     save_memory(batch, f"[{name}] [session] [removed] On {date.today().isoformat()}, student {name} was "
-                       f"removed by the teacher.", student=name, event="removed")
+                       f"removed by the teacher. || name={name} || board={board} || class={cls} || reason={reason} ||",
+                student=name, event="removed", board=board, cls=cls, reason=reason)
 
 
 def code_of(memory):
@@ -840,7 +853,8 @@ def batch_records(batch):
     for query in ("student started a practice session", "student answered misconception mistake",
                   "student mastered misconception", "student completed level",
                   "practice session score right wrong", "student removed by the teacher",
-                  "class-practice mistake board class chapter question", "class-practice score class practice set"):
+                  "class-practice mistake board class chapter question", "class-practice score class practice set",
+                  "teacher removed student reason board class"):
         results += batch.search(query, limit=SEARCH_LIMIT)
     groups = {}                                   # one group per saved note (source)
     for m in results:
@@ -920,7 +934,17 @@ def batch_records(batch):
             if not sc:
                 continue
             rec["right"], rec["wrong"] = sc
-        elif event in ("started", "removed"):
+        elif event == "removed":
+            # exact words from the labels; the "|| key=value ||" text is the backup if labels were not kept
+            blob = f"{title} {texts}"
+            def part(key, lab):
+                v = labels.get(lab)
+                if v:
+                    return str(v)
+                hit = re.search(rf"\|\| {key}=(.*?) \|\|", blob)
+                return hit.group(1).strip() if hit else ""
+            rec["reason"], rec["board"], rec["cls"] = part("reason", "reason"), part("board", "board"), part("class", "cls")
+        elif event == "started":
             pass
         else:
             if code not in MISCONCEPTIONS:
@@ -1024,14 +1048,33 @@ def cp_report(records):
     return out
 
 
-def remove_student(name):
-    """Delete everything saved for one student (Practice by Class + Mistake Coach) and drop them from the report."""
+def removed_list(records):
+    """Students the teacher removed WITH a reason (newest first). Older removals had no reason, so they are left out."""
+    seen, out = set(), []
+    for r in sorted((r for r in records if r["event"] == "removed" and r.get("reason")), key=lambda r: r["ts"], reverse=True):
+        key = (r["student"].lower(), r["ts"][:16])
+        if key not in seen:
+            seen.add(key)
+            out.append({"name": r["student"], "board": r.get("board") or "-", "cls": r.get("cls") or "-",
+                        "reason": r["reason"], "ts": r["ts"]})
+    return out
+
+
+def remove_student(name, reason=""):
+    """Delete everything saved for one student (Practice by Class + Mistake Coach) and drop them from the report.
+    A removal record (name, board, class, reason) is kept for the Removed students list."""
     data = st.session_state.teacher
     ids = set()
     for r in data.get("rows", []) + data.get("cp_rows", []):
         if r["name"].lower() == name.lower():
             ids |= set(r.get("ids", ()))
-    forget_student(name, ids)
+    mine = [r for r in data.get("cp_rows", []) if r["name"].lower() == name.lower()]
+    board = ", ".join(sorted({class_practice.BOARDS[r["board"]]["en"] if r["board"] in class_practice.BOARDS else r["board"]
+                              for r in mine})) or "Mistake Coach"
+    cls = ", ".join(sorted({str(r["cls"]) for r in mine}, key=lambda c: int(c) if c.isdigit() else 0)) or "-"
+    forget_student(name, ids, board=board, cls=cls, reason=reason)
+    data.setdefault("removed", []).insert(0, {"name": name, "board": board, "cls": cls, "reason": reason,
+                                              "ts": datetime.now().astimezone().isoformat()})
     data["rows"] = [r for r in data.get("rows", []) if r["name"].lower() != name.lower()]
     data["cp_rows"] = [r for r in data.get("cp_rows", []) if r["name"].lower() != name.lower()]
 
@@ -1040,20 +1083,43 @@ def show_cp_report(cp_rows):
     """Teacher view: the Practice by Class dashboard (teacher_report.py) - class-wise lists, chapters, Excel download."""
     teacher_report.render(cp_rows, lang(), nice_time)
     names = sorted({r["name"] for r in cp_rows}, key=str.lower)
-    if not names:
-        return
-    with st.expander("🗑️ " + t("t_remove")):
-        st.caption(t("t_remove_help"))
-        gone = st.selectbox(t("t_remove_pick"), names, index=None, placeholder=t("t_remove_pick"), key="cp_remove_pick")
-        if gone:
-            st.warning(t("t_remove_what", name=gone))
-            sure = st.checkbox(t("t_remove_confirm", name=gone), key=f"cp_sure_{gone}")
-            if st.button(t("t_remove_btn"), type="primary", disabled=not sure, key="cp_remove_btn"):
-                with st.spinner("..."):
-                    remove_student(gone)
-                st.session_state.pop("cp_remove_pick", None)
-                toast(t("t_removed", name=gone))
-                st.rerun()
+    if names:
+        with st.expander("🗑️ " + t("t_remove")):
+            removal_box(names, "cp_")
+    show_removed(st.session_state.get("teacher", {}).get("removed", []))
+
+
+def removal_box(names, prefix):
+    """Pick a student, type the reason, tick the warning, press Remove."""
+    st.caption(t("t_remove_help"))
+    gone = st.selectbox(t("t_remove_pick"), names, index=None, placeholder=t("t_remove_pick"), key=f"{prefix}remove_pick")
+    if gone:
+        reason = st.text_input(t("t_reason"), key=f"{prefix}reason_{gone}", max_chars=200, placeholder=t("t_reason_ph"))
+        st.warning(t("t_remove_what", name=gone))
+        sure = st.checkbox(t("t_remove_confirm", name=gone), key=f"{prefix}sure_{gone}")
+        if not reason.strip():
+            st.caption("✍️ " + t("t_reason_need"))
+        if st.button(t("t_remove_btn"), type="primary", disabled=not (sure and reason.strip()), key=f"{prefix}remove_btn"):
+            with st.spinner("..."):
+                remove_student(gone, reason.strip())
+            st.session_state.pop(f"{prefix}remove_pick", None)
+            toast(t("t_removed", name=gone))
+            st.rerun()
+
+
+def show_removed(removed):
+    """The Removed students list: name, board, class, reason, date."""
+    with st.expander(f"📋 {t('t_removed_list')} ({len(removed)})"):
+        if not removed:
+            st.caption(t("t_removed_none"))
+            return
+        head = "".join(f"<th>{h}</th>" for h in (t("t_r_name"), t("t_r_board"), t("t_r_class"), t("t_reason"), t("t_r_when")))
+        body = "".join(f'<tr><td><b>{html.escape(r["name"])}</b></td><td>{html.escape(r["board"])}</td>'
+                       f'<td>{html.escape(r["cls"])}</td><td>{html.escape(r["reason"])}</td>'
+                       f'<td class="tr-muted">{html.escape(nice_time(r["ts"]))}</td></tr>' for r in removed)
+        st.markdown(f'<div class="tr-wrap"><table class="tr-t"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>',
+                    unsafe_allow_html=True)
+        st.caption(t("t_removed_old"))
 
 
 def close(x, y, tol):
@@ -2519,7 +2585,7 @@ if view == "teacher":
                 ai = getattr(res, "answer", None) or f"{t('no_answer')} {getattr(res, 'reason', '')}"
             except Exception as e:
                 ai = f"{t('no_answer')} {e}"
-        st.session_state.teacher = {"rows": rows, "ai": ai, "cp_rows": cp_rows}
+        st.session_state.teacher = {"rows": rows, "ai": ai, "cp_rows": cp_rows, "removed": removed_list(records)}
 
     data = st.session_state.get("teacher")
     if data:
@@ -2583,18 +2649,7 @@ if view == "teacher":
 
         st.subheader("🗑️ " + t("t_remove"))
         with st.container(border=True):
-            st.caption(t("t_remove_help"))
-            gone = st.selectbox(t("t_remove_pick"), [r["name"] for r in rows], index=None,
-                                placeholder=t("t_remove_pick"), key="remove_pick")
-            if gone:
-                sure = st.checkbox(t("t_remove_confirm", name=gone), key=f"sure_{gone}")
-                st.warning(t("t_remove_what", name=gone))
-                if st.button(t("t_remove_btn"), type="primary", disabled=not sure):
-                    with st.spinner("..."):
-                        remove_student(gone)
-                    st.session_state.pop("remove_pick", None)
-                    toast(t("t_removed", name=gone))
-                    st.rerun()
+            removal_box([r["name"] for r in rows], "mc_")
     show_toasts()
     st.stop()
 
