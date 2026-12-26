@@ -33,6 +33,9 @@ import streamlit as st
 from dotenv import load_dotenv
 from geniffy import Geniffy
 
+import class_practice          # "Practice by Class" page: Board -> Class -> Topic (class_practice.py)
+import teacher_report          # Teacher dashboard for Practice by Class + Excel report (teacher_report.py)
+
 load_dotenv()
 
 BATCH_SPACE = "batch_aot_2026"   # shared space for the teacher view
@@ -340,7 +343,7 @@ SHORT = {
 T = {
     "en": {
         "caption": "A maths tutor that remembers your mistakes - and helps you stop making them.",
-        "student": "Student", "teacher": "Teacher", "view": "View",
+        "student": "Mistake Coach", "teacher": "Teacher", "view": "View", "classwise": "Practice by Class",
         "memory_toggle": "Geniffy memory ON",
         "memory_help": "Turn off to show what the tutor is like without memory.",
         "topics": "Topics",
@@ -417,6 +420,10 @@ T = {
         "t_download": "Download report (CSV, opens in Excel)", "t_ai": "AI summary from Geniffy",
         "t_open_report": "Open a student's full report", "t_pick": "Choose a student",
         "t_empty": "No student data yet - ask your students to practise first!",
+        "t_cp_title": "Practice by Class report", "t_cp_empty": "No Practice by Class sets yet (students must type their name and keep memory ON).",
+        "t_cp_student": "Student", "t_cp_board": "Board", "t_cp_class": "Class", "t_cp_chapter": "Chapter",
+        "t_cp_sets": "Sets done", "t_cp_score": "Correct", "t_cp_acc": "Accuracy", "t_cp_wrong": "Wrong answers",
+        "t_cp_last": "Last practised",
         "pill_done": "Mastered",
         "t_refresh_hint": "New practice takes a few seconds to be learned - press the button again to refresh.",
         "t_overview": "Overview (all levels)",
@@ -468,7 +475,7 @@ T = {
     },
     "bn": {
         "caption": "একটি অঙ্কের টিউটর যে তোমার ভুলগুলো মনে রাখে - আর সেগুলো আর না করতে সাহায্য করে।",
-        "student": "ছাত্র/ছাত্রী", "teacher": "শিক্ষক", "view": "দৃশ্য",
+        "student": "ভুল-সংশোধন কোচ", "teacher": "শিক্ষক", "view": "দৃশ্য", "classwise": "শ্রেণি অনুযায়ী অনুশীলন",
         "memory_toggle": "Geniffy মেমরি চালু",
         "memory_help": "মেমরি ছাড়া টিউটর কেমন, দেখাতে বন্ধ করো।",
         "topics": "বিষয়",
@@ -545,6 +552,10 @@ T = {
         "t_download": "রিপোর্ট ডাউনলোড (CSV, Excel-এ খোলে)", "t_ai": "Geniffy-র AI সারাংশ",
         "t_open_report": "কোনো ছাত্র/ছাত্রীর পুরো রিপোর্ট দেখো", "t_pick": "ছাত্র/ছাত্রী বেছে নাও",
         "t_empty": "এখনও কোনো তথ্য নেই - আগে ছাত্রছাত্রীদের অনুশীলন করতে বলো!",
+        "t_cp_title": "শ্রেণি অনুযায়ী অনুশীলনের রিপোর্ট", "t_cp_empty": "এখনও কোনো শ্রেণি-অনুশীলন সেট নেই (ছাত্রছাত্রীদের নাম লিখতে হবে এবং মেমরি চালু রাখতে হবে)।",
+        "t_cp_student": "ছাত্র/ছাত্রী", "t_cp_board": "বোর্ড", "t_cp_class": "শ্রেণি", "t_cp_chapter": "অধ্যায়",
+        "t_cp_sets": "সেট", "t_cp_score": "ঠিক", "t_cp_acc": "নির্ভুলতা", "t_cp_wrong": "ভুল উত্তর",
+        "t_cp_last": "শেষ অনুশীলন",
         "pill_done": "আয়ত্ত",
         "t_refresh_hint": "নতুন অনুশীলন শিখতে কয়েক সেকেন্ড লাগে - রিফ্রেশ করতে বোতামটা আবার চাপো।",
         "t_overview": "সার্বিক (সব লেভেল)",
@@ -820,7 +831,8 @@ def batch_records(batch):
     results = []
     for query in ("student started a practice session", "student answered misconception mistake",
                   "student mastered misconception", "student completed level",
-                  "practice session score right wrong", "student removed by the teacher"):
+                  "practice session score right wrong", "student removed by the teacher",
+                  "class-practice mistake board class chapter question", "class-practice score class practice set"):
         results += batch.search(query, limit=SEARCH_LIMIT)
     groups = {}                                   # one group per saved note (source)
     for m in results:
@@ -840,6 +852,31 @@ def batch_records(batch):
         labels = getattr(source, "labels", None) or {}
         labels = labels if isinstance(labels, dict) else {}
         student, code, event = labels.get("student"), labels.get("misconception"), labels.get("event")
+        # Practice by Class notes: "[Riya] [class-practice] [mistake|score] ..."
+        cp = re.match(r"\[(.+?)\] \[class-practice\] \[(mistake|score)\]", title or texts) or \
+            re.search(r"\[(.+?)\] \[class-practice\] \[(mistake|score)\]", texts)
+        if cp or event in ("cp_mistake", "cp_score"):
+            blob = f"{title} {texts}"
+            where = re.search(r"set on ([^,'\]|]+?) Class (\d+), chapter '([^']+)'", texts) or \
+                re.search(r"Board ([^,'\]|]+?), Class (\d+), chapter '([^']+)'", texts)
+            rec = {"student": (student or (cp.group(1) if cp else "")).strip(),
+                   "event": "cp_" + (cp.group(2) if cp else event[3:]), "code": None, "ts": ts_of(m),
+                   "ids": g["ids"], "sid": sid,
+                   "board": where.group(1) if where else labels.get("board", "-"),
+                   "cls": where.group(2) if where else labels.get("cls", "-"),
+                   "topic": where.group(3) if where else labels.get("topic", "-")}
+            if not rec["student"]:
+                continue
+            if rec["event"] == "cp_score":
+                sc = parse_score(source, texts)
+                if not sc:
+                    continue
+                rec["right"], rec["wrong"] = sc
+            else:
+                q = re.search(r"Question: (.+?) The student answered (.+?); the correct answer is (.+?)\.(?:\s|$)", texts)
+                rec["question"] = f"{q.group(1)} → answered {q.group(2)}, correct {q.group(3)}" if q else ""
+            records.append(rec)
+            continue
         tag = re.match(r"\[(.+?)\] \[(\w+)\] \[(mistake|mastered|level|started|score|removed)\]", title or texts)
         if tag:
             student = student or tag.group(1)
@@ -887,8 +924,8 @@ def class_report(records):
     students = {}
     for r in records:
         key = r["student"].lower()
-        if r["event"] == "removed" or r["ts"] <= removed_at.get(key, ""):
-            continue
+        if r["event"] == "removed" or r["ts"] <= removed_at.get(key, "") or r["event"].startswith("cp_"):
+            continue      # Practice by Class notes have their own report: cp_report()
         st_row = students.setdefault(key, {"name": r["student"], "last": "", "levels": set(), "scores": {},
                                            "ids": set(),
                                            "cells": {c: {"n": 0, "last_mistake": "", "mastered_at": ""}
@@ -935,12 +972,41 @@ def class_report(records):
     rows.sort(key=lambda r: (-r["open"], -r["total"], r["name"].lower()))
     return rows
 
-# ---------------------------------------------------------------------------
-# Question generators for the 4 levels + misconception detector (plain Python, no AI needed).
-# Every question carries the answer each misconception would produce ("wrongs"), so a wrong
-# answer can be matched to the exact misunderstanding behind it.
-# ---------------------------------------------------------------------------
-PI = Fraction(22, 7)
+
+def cp_report(records):
+    """Practice by Class for the teacher: one row per student + board + class + chapter."""
+    removed_at = {}
+    for r in records:
+        if r["event"] == "removed":
+            key = r["student"].lower()
+            removed_at[key] = max(removed_at.get(key, ""), r["ts"])
+    rows = {}
+    for r in records:
+        if not r["event"].startswith("cp_") or r["ts"] <= removed_at.get(r["student"].lower(), ""):
+            continue
+        key = (r["student"].lower(), r["board"], r["cls"], r["topic"])
+        row = rows.setdefault(key, {"name": r["student"], "board": r["board"], "cls": r["cls"], "topic": r["topic"],
+                                    "sets": 0, "right": 0, "answered": 0, "wrong_qs": [], "last": "", "ids": set()})
+        row["last"] = max(row["last"], r["ts"])
+        row["ids"] |= r["ids"]
+        if r["event"] == "cp_score":
+            row["sets"] += 1
+            row["right"] += r["right"]
+            row["answered"] += r["right"] + r["wrong"]
+        elif r.get("question"):
+            row["wrong_qs"].append((r["ts"], r["question"]))
+    out = []
+    for row in rows.values():
+        row["acc"] = round(100 * row["right"] / row["answered"]) if row["answered"] else None
+        row["wrong_qs"] = [q for _, q in sorted(row["wrong_qs"], reverse=True)]
+        out.append(row)
+    out.sort(key=lambda r: (r["name"].lower(), r["board"], int(r["cls"]) if str(r["cls"]).isdigit() else 0, r["topic"]))
+    return out
+
+
+def show_cp_report(cp_rows):
+    """Teacher view: the Practice by Class dashboard (teacher_report.py) - class-wise lists, chapters, Excel download."""
+    teacher_report.render(cp_rows, lang(), nice_time)
 
 
 def close(x, y, tol):
@@ -1987,6 +2053,7 @@ PAGE_BG = {
     "student": "radial-gradient(circle at 0% 0%, #ede9fe 0%, #fbfaff 40%, #fdf2f8 100%)",
     "progress": "linear-gradient(160deg, #d1fae5 0%, #ecfdf5 30%, #f8fafc 100%)",
     "teacher": "linear-gradient(160deg, #ffedd5 0%, #fff7ed 30%, #fdf2f8 100%)",
+    "classwise": "linear-gradient(160deg, #e0f2fe 0%, #f0f9ff 30%, #f5f3ff 100%)",
 }
 
 
@@ -2309,8 +2376,9 @@ with st.sidebar:
 
     # Menu
     st.markdown(f'<div class="sb-label">{t("sb_menu")}</div>', unsafe_allow_html=True)
-    views = {t("student"): "student", t("progress"): "progress", t("teacher"): "teacher"}
-    icons = {"student": "🎓  ", "progress": "📈  ", "teacher": "👩‍🏫  "}
+    # Practice by Class (Board -> Class -> Chapter) is the main page; the 4-level Mistake Coach comes next
+    views = {t("classwise"): "classwise", t("student"): "student", t("progress"): "progress", t("teacher"): "teacher"}
+    icons = {"student": "🎯  ", "classwise": "📚  ", "progress": "📈  ", "teacher": "👩‍🏫  "}
     view_label = st.radio(t("view"), list(views), format_func=lambda v: icons[views[v]] + v,
                           key="view_radio", label_visibility="collapsed")
     view = views[view_label]
@@ -2333,6 +2401,34 @@ with st.sidebar:
     st.markdown(f'<div class="sb-foot">{t("footer")}</div>', unsafe_allow_html=True)
 
 page_theme(view)
+
+# ----- Practice by Class view (Board -> Class -> Topic, MCQ + integer questions) -----
+def cp_save(student, kind, text, **labels):
+    """Practice by Class -> Geniffy: keep the student's mistakes and set scores in their memory space
+    (score notes use the same "[score] right= wrong=" format, so they show up on My progress)."""
+    mem = get_client().space(space_id_for(student))
+    if kind == "score":
+        save_memory(mem, text, event="score", source_page="class_practice", **labels)
+    else:
+        save_memory(mem, f"[class-practice] {text}", event="cp_mistake", **labels)
+    save_memory(get_client().space(BATCH_SPACE), f"[{student}] [class-practice] [{kind}] {text}",
+                student=student, event=f"cp_{kind}", **labels)
+
+
+def cp_recall(student, topic):
+    """Geniffy -> Practice by Class: the student's past mistakes in this chapter (newest first)."""
+    mem = get_client().space(space_id_for(student))
+    found = []
+    for m in mem.search(f"class practice mistake chapter {topic}", limit=20):
+        text = getattr(m, "text", "") or ""
+        if f"'{topic}'" in text and "Question:" in text:
+            found.append(text.split("Question:", 1)[1].strip())
+    return found
+
+
+if view == "classwise":
+    class_practice.render(lang(), memory_on=memory_on, save=cp_save, recall=cp_recall)
+    st.stop()
 
 # ----- Teacher view -----
 if view == "teacher":
@@ -2364,7 +2460,9 @@ if view == "teacher":
     if st.button(t("load_batch"), type="primary"):
         batch = get_client().space(BATCH_SPACE)
         with st.spinner(t("asking")):
-            rows = class_report(batch_records(batch))
+            records = batch_records(batch)
+            rows = class_report(records)
+            cp_rows = cp_report(records)
             question = ("Which fractions misconceptions are most common across students, "
                         "which students made each one, and which have been mastered?")
             if lang() == "bn":
@@ -2374,11 +2472,13 @@ if view == "teacher":
                 ai = getattr(res, "answer", None) or f"{t('no_answer')} {getattr(res, 'reason', '')}"
             except Exception as e:
                 ai = f"{t('no_answer')} {e}"
-        st.session_state.teacher = {"rows": rows, "ai": ai}
+        st.session_state.teacher = {"rows": rows, "ai": ai, "cp_rows": cp_rows}
 
     data = st.session_state.get("teacher")
     if data:
         rows = data["rows"]
+        show_cp_report(data.get("cp_rows", []))
+        st.subheader("🎯 " + t("student"))
         if not rows:
             st.info(t("t_empty"))
             st.stop()
