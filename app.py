@@ -23,6 +23,8 @@ import html
 import io
 import os
 import random
+import secrets
+import time
 import uuid
 import re
 from datetime import date, datetime, timedelta, timezone
@@ -373,6 +375,35 @@ T = {
         "load_batch": "Load batch summary", "asking": "Asking Geniffy about the batch...",
         "summary": "Summary", "no_answer": "No answer yet:", "count_open": "Mistake count (open)",
         "progress": "My progress", "progress_title": "{name}'s progress",
+        "id_mode": "Sign in", "id_existing": "Existing student", "id_newstu": "New student",
+        "id_need_both": "Please type both your name and your student ID.",
+        "id_bad_format": "A student ID looks like MM-1234. Please check it.",
+        "id_retry": "Try again", "id_done": "Registration complete!",
+        "id_why": "We ask for your mobile number and address only so your teacher can contact you. Only your teacher can see them, on the password-protected Teacher page.",
+        "reg_name": "Full name", "reg_mobile": "Mobile number", "reg_address": "Address",
+        "reg_address_ph": "House, area, town", "reg_err_name": "Please type your full name.",
+        "reg_err_mobile": "Please type a valid 10-digit mobile number (it starts with 6, 7, 8 or 9).",
+        "reg_err_address": "Please type your address (at least a few words).",
+        "id_claim_any": "I practised on MistakeMate before student IDs existed - keep my old history",
+        "id_claim_taken": "Someone already kept the old history for {name}, so you get a fresh start.",
+        "id_private": "Private: mobile numbers and addresses are shown only here.", "id_search": "Search by name, ID or mobile",
+        "id_title": "Student login",
+        "id_help": "Each student gets a short ID (like MM-4821), so two students with the same name never mix their memory.",
+        "id_continue": "Continue", "id_label": "Your student ID", "id_open": "Open my portal",
+        "id_have": "{name} is already registered. Type your student ID to open your own portal.",
+        "id_wrong": "The name and student ID do not match. Check both and try again, or ask your teacher for your ID.",
+        "id_forgot": "Forgot your ID? Your teacher can see it on the Teacher page (Manage students).",
+        "id_new_same": "I'm a different student called {name} - give me a new ID",
+        "id_new": "{name} is new here. Register once and you will get your own student ID.",
+        "id_claim": "I practised as {name} before student IDs existed - keep my old history with my new ID",
+        "id_register": "Register and get my ID", "id_switch": "Switch student",
+        "id_down": "Could not reach Geniffy memory right now. You can still practise, but nothing will be saved.",
+        "id_offline": "Practise without saving", "id_your": "Your student ID",
+        "id_write": "Write this down! You need it every time you sign in (your teacher can also see it).",
+        "id_ok": "I've written it down", "id_old": "old account", "id_nosave": "not saved",
+        "id_mem_off": "Memory is OFF, so no ID is needed - nothing will be saved.",
+        "id_list": "Student IDs", "id_list_none": "No students registered yet.",
+        "id_c_name": "Name", "id_c_id": "Student ID", "id_c_key": "Shown in reports as", "id_c_when": "Registered on",
         "progress_hint": "Whose progress do you want to see?", "load_progress": "Show progress",
         "open_label": "Still practising", "mastered_label": "Mastered",
         "first_seen": "First seen", "times": "Times made", "mastered_on": "Mastered on",
@@ -515,6 +546,35 @@ T = {
         "load_batch": "ব্যাচের সারাংশ দেখাও", "asking": "ব্যাচ সম্পর্কে Geniffy-কে জিজ্ঞেস করা হচ্ছে...",
         "summary": "সারাংশ", "no_answer": "এখনও উত্তর নেই:", "count_open": "ভুলের সংখ্যা (এখনও চলছে)",
         "progress": "আমার অগ্রগতি", "progress_title": "{name}-এর অগ্রগতি",
+        "id_mode": "প্রবেশ", "id_existing": "পুরোনো ছাত্র/ছাত্রী", "id_newstu": "নতুন ছাত্র/ছাত্রী",
+        "id_need_both": "তোমার নাম আর স্টুডেন্ট আইডি দুটোই লেখো।",
+        "id_bad_format": "স্টুডেন্ট আইডি দেখতে এরকম: MM-1234। একবার মিলিয়ে নাও।",
+        "id_retry": "আবার চেষ্টা করো", "id_done": "নথিভুক্তি সম্পূর্ণ!",
+        "id_why": "শুধু শিক্ষক যাতে যোগাযোগ করতে পারেন, তাই মোবাইল নম্বর আর ঠিকানা নেওয়া হয়। এগুলো শুধু শিক্ষক দেখতে পান, পাসওয়ার্ড-সুরক্ষিত শিক্ষক পাতায়।",
+        "reg_name": "পুরো নাম", "reg_mobile": "মোবাইল নম্বর", "reg_address": "ঠিকানা",
+        "reg_address_ph": "বাড়ি, পাড়া, শহর", "reg_err_name": "তোমার পুরো নাম লেখো।",
+        "reg_err_mobile": "সঠিক ১০ সংখ্যার মোবাইল নম্বর লেখো (৬, ৭, ৮ বা ৯ দিয়ে শুরু)।",
+        "reg_err_address": "তোমার ঠিকানা লেখো (অন্তত কয়েকটা শব্দ)।",
+        "id_claim_any": "আইডি চালু হওয়ার আগে আমি MistakeMate-এ অনুশীলন করেছি - আমার পুরোনো ইতিহাস রেখে দাও",
+        "id_claim_taken": "{name}-এর পুরোনো ইতিহাস আগেই অন্য কেউ রেখেছে, তাই তুমি নতুন করে শুরু করবে।",
+        "id_private": "গোপনীয়: মোবাইল নম্বর আর ঠিকানা শুধু এখানেই দেখা যায়।", "id_search": "নাম, আইডি বা মোবাইল দিয়ে খোঁজো",
+        "id_title": "ছাত্রছাত্রী লগইন",
+        "id_help": "প্রত্যেক ছাত্রছাত্রী একটা ছোট আইডি পায় (যেমন MM-4821), তাই একই নামের দুজনের মেমরি কখনও মিশে যায় না।",
+        "id_continue": "এগিয়ে চলো", "id_label": "তোমার স্টুডেন্ট আইডি", "id_open": "আমার পোর্টাল খোলো",
+        "id_have": "{name} নামে আগে থেকেই নথিভুক্ত আছে। নিজের পোর্টাল খুলতে তোমার স্টুডেন্ট আইডি লেখো।",
+        "id_wrong": "নাম আর স্টুডেন্ট আইডি মিলছে না। দুটোই আবার দেখে লেখো, বা শিক্ষকের কাছ থেকে আইডি জেনে নাও।",
+        "id_forgot": "আইডি ভুলে গেছ? শিক্ষক পাতায় (ছাত্রছাত্রী পরিচালনা) শিক্ষক তোমার আইডি দেখতে পান।",
+        "id_new_same": "আমি {name} নামের অন্য একজন - আমাকে নতুন আইডি দাও",
+        "id_new": "{name} এখানে নতুন। একবার নথিভুক্ত হও, তুমি নিজের স্টুডেন্ট আইডি পাবে।",
+        "id_claim": "আইডি চালু হওয়ার আগে আমি {name} নামে অনুশীলন করেছি - আমার পুরোনো ইতিহাস নতুন আইডিতে রেখে দাও",
+        "id_register": "নথিভুক্ত হও, আইডি নাও", "id_switch": "অন্য ছাত্র/ছাত্রী",
+        "id_down": "এখন Geniffy মেমরিতে পৌঁছানো যাচ্ছে না। অনুশীলন করতে পারো, কিন্তু কিছু সংরক্ষিত হবে না।",
+        "id_offline": "সংরক্ষণ ছাড়াই অনুশীলন করো", "id_your": "তোমার স্টুডেন্ট আইডি",
+        "id_write": "এটা লিখে রাখো! প্রতিবার ঢোকার সময় লাগবে (শিক্ষকও দেখতে পান)।",
+        "id_ok": "লিখে রেখেছি", "id_old": "পুরোনো অ্যাকাউন্ট", "id_nosave": "সংরক্ষিত নয়",
+        "id_mem_off": "মেমরি বন্ধ, তাই আইডি লাগবে না - কিছুই সংরক্ষিত হবে না।",
+        "id_list": "স্টুডেন্ট আইডি", "id_list_none": "এখনও কেউ নথিভুক্ত হয়নি।",
+        "id_c_name": "নাম", "id_c_id": "স্টুডেন্ট আইডি", "id_c_key": "রিপোর্টে যেভাবে দেখায়", "id_c_when": "নথিভুক্তির তারিখ",
         "progress_hint": "কার অগ্রগতি দেখতে চাও?", "load_progress": "অগ্রগতি দেখাও",
         "open_label": "অনুশীলন চলছে", "mastered_label": "আয়ত্ত হয়েছে",
         "first_seen": "প্রথম দেখা", "times": "কতবার হয়েছে", "mastered_on": "আয়ত্ত হয়েছে",
@@ -849,6 +909,292 @@ def ts_of(m):
     return str(getattr(m, "said_at", None) or getattr(m, "learned_at", None) or "")
 
 
+# ---------------------------------------------------------------------------
+# Student IDs: one short ID per student (MM-1234), so two students with the same name never share memory.
+# A registered student's memory key is "Name (MM-1234)"; it names their Geniffy space and tags their batch notes.
+# A student from before IDs can claim their old name-only history: their key stays the plain name.
+# The registry lives in the batch space as "registered" notes (labels + a "|| key=value ||" text backup).
+# ---------------------------------------------------------------------------
+@st.cache_resource
+def _registry_cache():
+    return {}                 # this server's cache: ID -> entry (Geniffy keeps the lasting copy); survives reruns
+
+
+_REG = _registry_cache()
+
+
+REG_SPACE = "mm_student_registry"   # private space: IDs + contact details. Never asked by the AI summary.
+
+
+def norm_id(raw):
+    m = re.match(r"^MM-?(\d{4,6})$", re.sub(r"\s+", "", raw or ""), re.I)
+    return f"MM-{m.group(1)}" if m else None
+
+
+def norm_mobile(raw):
+    """A 10-digit Indian mobile number (starts with 6-9); +91 / 91 / 0 in front is allowed. None if not valid."""
+    d = re.sub(r"[\s\-()]", "", raw or "")
+    if d.startswith("+91"):
+        d = d[3:]
+    elif len(d) == 12 and d.startswith("91"):
+        d = d[2:]
+    elif len(d) == 11 and d.startswith("0"):
+        d = d[1:]
+    return d if re.fullmatch(r"[6-9]\d{9}", d) else None
+
+
+def _clean(v):
+    return " ".join(str(v or "").replace("|", "/").split())
+
+
+def _reg_entry(m):
+    source = getattr(m, "source", None)
+    labels = getattr(source, "labels", None) or {}
+    labels = labels if isinstance(labels, dict) else {}
+    blob = f'{getattr(source, "title", "") or ""} {getattr(m, "text", "") or ""}'
+    if labels.get("event") != "registered" and "[registry]" not in blob:
+        return None
+
+    def part(key, lab):
+        v = labels.get(lab)
+        if v:
+            return str(v).strip()
+        hit = re.search(rf"\|\| {key}=(.*?) \|\|", blob)
+        return hit.group(1).strip() if hit else ""
+    sid, name, key = norm_id(part("id", "sid")), part("name", "reg_name"), part("key", "student")
+    if not (sid and name and key):
+        return None
+    return {"id": sid, "name": name, "key": key, "ts": ts_of(m), "mobile": part("mobile", "mobile"),
+            "address": part("address", "address"), "mids": {getattr(m, "id", None)} - {None}}
+
+
+def _add_entries(found):
+    for e in found:
+        old = _REG.get(e["id"])
+        if old:
+            old["mids"] = set(old.get("mids", ())) | e["mids"]
+            for k in ("mobile", "address"):
+                old[k] = old.get(k) or e[k]
+        else:
+            _REG[e["id"]] = e
+
+
+def load_registry(force=False, extra_query=None):
+    """Registered students (ID -> entry). Read from Geniffy at most every 30 seconds unless forced."""
+    if force or extra_query or time.time() - st.session_state.get("_reg_at", 0) > 30:
+        reg = get_client().space(REG_SPACE)
+        queries = ["[registry] student registered with a student ID", "student registered name id mobile address"]
+        if extra_query:
+            queries.insert(0, extra_query)
+        for query in queries:
+            _add_entries(e for m in reg.search(query, limit=SEARCH_LIMIT) if (e := _reg_entry(m)))
+        st.session_state._reg_at = time.time()
+    return _REG
+
+
+def find_student(name, sid):
+    """The registered student with this ID, only if the name matches too."""
+    e = _REG.get(sid)
+    if not e:
+        e = load_registry(extra_query=f"[registry] id={sid} name={name}").get(sid)
+    return e if e and e["name"].lower() == name.lower() else None
+
+
+def register_student(name, mobile, address, claim_old=False):
+    """Give a new, unused ID and save it with the contact details in the private registry space."""
+    reg_space = get_client().space(REG_SPACE)
+    reg = load_registry(force=True)
+    for _ in range(40):
+        sid = f"MM-{secrets.randbelow(9000) + 1000}"
+        if sid in reg:
+            continue
+        clash = [e for m in reg_space.search(f"[registry] id={sid}", limit=10) if (e := _reg_entry(m)) and e["id"] == sid]
+        if not clash:
+            break
+    else:
+        raise RuntimeError("no free student ID")
+    name, address = _clean(name), _clean(address)
+    key = name if claim_old else f"{name} ({sid})"
+    src = save_memory(reg_space, f"[registry] [{key}] Student registered with a student ID. || name={name} || id={sid} || "
+                                 f"key={key} || mobile={mobile} || address={address} ||",
+                      event="registered", student=key, sid=sid, reg_name=name, mobile=mobile, address=address)
+    mid = getattr(src, "id", None)
+    entry = {"id": sid, "name": name, "key": key, "ts": datetime.now().astimezone().isoformat(),
+             "mobile": mobile, "address": address, "mids": {mid} - {None}}
+    _REG[sid] = entry
+    return entry
+
+
+def forget_registration(key):
+    """Removing a student also deletes their registration (ID, mobile, address)."""
+    try:
+        reg_space = get_client().space(REG_SPACE)
+        load_registry(force=True, extra_query=f"[registry] [{key}]")
+        for sid, e in list(_REG.items()):
+            if e["key"].lower() == key.lower():
+                for mid in e.get("mids", ()):
+                    try:
+                        reg_space.memories.delete(mid)
+                    except Exception:
+                        pass
+                _REG.pop(sid, None)
+    except Exception:
+        pass
+
+
+def display_name(key):
+    return re.sub(r"\s*\(MM-\d{4,6}\)$", "", key or "")
+
+
+def signed_in():
+    return st.session_state.get("me")
+
+
+def saving_on():
+    """Memory is used only when it is switched on and the student is not in practise-without-saving mode."""
+    me = signed_in()
+    return bool(memory_on and not (me and me.get("offline")))
+
+
+def sign_out():
+    for k in ("me", "login", "student", "progress_for"):
+        st.session_state.pop(k, None)
+
+
+def _public(e):
+    """What the student session keeps: never the mobile number or address."""
+    return {k: e[k] for k in ("id", "name", "key") if k in e}
+
+
+def student_login(prefix):
+    """The sign-in portal (New student / Existing student) used by every student page.
+    Returns the student's memory key, or None while nobody is signed in."""
+    me = signed_in()
+    if me:
+        tag = me.get("id") or (t("id_nosave") if me.get("offline") else t("id_old"))
+        c_who, c_sw = st.columns([4, 1], vertical_alignment="center")
+        c_who.markdown(f'<div class="who-chip"><span class="avatar">{html.escape(initials(me["name"]))}</span>'
+                       f'<b>{html.escape(me["name"])}</b><span class="sid">{html.escape(tag)}</span></div>',
+                       unsafe_allow_html=True)
+        c_sw.button(t("id_switch"), key=f"{prefix}_switch", on_click=sign_out, width="stretch")
+        if me.get("new"):
+            st.markdown(f'<div class="newid"><div class="l">{t("id_done")}</div><div class="l">{t("id_your")}</div>'
+                        f'<div class="v">{html.escape(me["id"])}</div><div class="w">{t("id_write")}</div></div>',
+                        unsafe_allow_html=True)
+            if st.button(t("id_ok"), key=f"{prefix}_idok"):
+                me["new"] = False
+                st.rerun()
+        return me["key"]
+
+    lg = st.session_state.setdefault("login", {})
+    with st.container(border=True, key=f"{prefix}_loginbox"):
+        st.markdown(f'<div class="login-h">{t("id_title")}</div>', unsafe_allow_html=True)
+        if not memory_on:      # nothing is saved, so no ID is needed
+            st.caption(t("id_mem_off"))
+            c_n, c_b = st.columns([3, 1], vertical_alignment="bottom")
+            typed = " ".join(c_n.text_input(t("name"), key=f"{prefix}_off_name", placeholder=t("name_ph")).split())
+            if c_b.button(t("id_continue"), type="primary", disabled=not typed, key=f"{prefix}_off_go", width="stretch"):
+                st.session_state.me = {"key": typed, "name": typed, "id": None, "offline": True}
+                st.rerun()
+            return None
+        if lg.get("down"):
+            st.warning(t("id_down"))
+            c_n, c_b = st.columns([3, 1], vertical_alignment="bottom")
+            typed = " ".join(c_n.text_input(t("name"), key=f"{prefix}_down_name", placeholder=t("name_ph")).split())
+            if c_b.button(t("id_offline"), disabled=not typed, key=f"{prefix}_offline", width="stretch"):
+                st.session_state.me = {"key": typed, "name": typed, "id": None, "offline": True}
+                st.session_state.login = {}
+                st.rerun()
+            if st.button(t("id_retry"), key=f"{prefix}_retry"):
+                lg.pop("down", None)
+                st.rerun()
+            return None
+
+        mode = st.segmented_control(t("id_mode"), ["existing", "new"], key=f"{prefix}_loginmode", default="existing",
+                                    format_func=lambda m: t("id_existing") if m == "existing" else t("id_newstu"),
+                                    label_visibility="collapsed") or "existing"
+        if mode == "existing":
+            st.caption(t("id_help"))
+            with st.form(f"{prefix}_existing_form", border=False):
+                c_n, c_i = st.columns(2)
+                name = " ".join(c_n.text_input(t("name"), placeholder=t("name_ph")).split())
+                raw = c_i.text_input(t("id_label"), placeholder="MM-1234")
+                go = st.form_submit_button(t("id_open"), type="primary", width="stretch")
+            if go:
+                sid = norm_id(raw)
+                if not name or not raw.strip():
+                    st.error(t("id_need_both"))
+                elif not sid:
+                    st.error(t("id_bad_format"))
+                else:
+                    try:
+                        e = find_student(name, sid)
+                    except Exception:
+                        lg["down"] = True
+                        st.rerun()
+                    if e:
+                        st.session_state.me = _public(e)
+                        st.session_state.login = {}
+                        st.rerun()
+                    st.error(t("id_wrong"))
+            st.caption(t("id_forgot"))
+        else:
+            st.caption(t("id_why"))
+            with st.form(f"{prefix}_new_form", border=False):
+                name = " ".join(st.text_input(t("reg_name"), placeholder=t("name_ph"), max_chars=60).split())
+                c_m, c_a = st.columns([1, 2])
+                mobile_raw = c_m.text_input(t("reg_mobile"), placeholder="98xxxxxxxx", max_chars=16)
+                address = c_a.text_input(t("reg_address"), placeholder=t("reg_address_ph"), max_chars=200)
+                claim = st.checkbox(t("id_claim_any"))
+                sent = st.form_submit_button(t("id_register"), type="primary", width="stretch")
+            if sent:
+                mobile = norm_mobile(mobile_raw)
+                problems = []
+                if len(name) < 2:
+                    problems.append(t("reg_err_name"))
+                if not mobile:
+                    problems.append(t("reg_err_mobile"))
+                if len(_clean(address)) < 5:
+                    problems.append(t("reg_err_address"))
+                if problems:
+                    for p in problems:
+                        st.error(p)
+                else:
+                    try:
+                        load_registry(force=True, extra_query=f"[registry] [{name}]")
+                        if claim and any(e["key"].lower() == name.lower() for e in _REG.values()):
+                            claim = False          # someone already kept the old history for this name
+                            toast(t("id_claim_taken", name=name))
+                        e = register_student(name, mobile, address, claim)
+                    except Exception:
+                        lg["down"] = True
+                        st.rerun()
+                    st.session_state.me = dict(_public(e), new=True)
+                    st.session_state.login = {}
+                    st.rerun()
+    return None
+
+
+def show_registry(reg):
+    """Teacher only (password page): every registered student with ID and contact details."""
+    st.subheader(f"{t('id_list')} ({len(reg)})")
+    st.caption(t("id_private"))
+    if not reg:
+        st.caption(t("id_list_none"))
+        return
+    q = st.text_input(t("id_search"), key="reg_search", placeholder="🔍").strip().lower()
+    rows = sorted(reg.values(), key=lambda e: (e["name"].lower(), e["id"]))
+    rows = [e for e in rows if not q or q in e["name"].lower() or q in e["id"].lower() or q in (e.get("mobile") or "")]
+    head = "".join(f"<th>{h}</th>" for h in (t("id_c_name"), t("id_c_id"), t("reg_mobile"), t("reg_address"),
+                                              t("id_c_key"), t("id_c_when")))
+    body = "".join(f'<tr><td><b>{html.escape(e["name"])}</b></td><td><span class="sidpill">{html.escape(e["id"])}</span></td>'
+                   f'<td>{html.escape(e.get("mobile") or "-")}</td><td>{html.escape(e.get("address") or "-")}</td>'
+                   f'<td>{html.escape(e["key"])}</td><td class="tr-muted">{html.escape(nice_time(e["ts"]))}</td></tr>'
+                   for e in rows)
+    st.markdown(f'<div class="tr-wrap"><table class="tr-t"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>',
+                unsafe_allow_html=True)
+
+
 def batch_records(batch):
     """Read the batch space into clean records: one per saved note (student, event, mistake, time),
     each with the ids of its memories so a teacher can delete a student's notes."""
@@ -915,6 +1261,8 @@ def batch_records(batch):
                 rec["question"] = f"{q.group(1)} → answered {q.group(2)}, correct {q.group(3)}" if q else plain[:220]
             records.append(rec)
             continue
+        if event == "registered" or "[registry]" in f"{title} {texts}":
+            continue
         tag = re.match(r"\[(.+?)\] \[(\w+)\] \[(mistake|mastered|level|started|score|removed)\]", title or texts)
         if tag:
             student = student or tag.group(1)
@@ -926,7 +1274,7 @@ def batch_records(batch):
             if old:
                 student = old.group(1)
                 event = event or {"answered": "mistake", "MASTERED": "mastered"}.get(old.group(2), "started")
-        if not student:
+        if not student or event == "registered":
             continue
         rec = {"student": student.strip(), "event": event, "code": None, "ts": ts_of(m),
                "ids": g["ids"], "sid": sid}
@@ -1077,6 +1425,8 @@ def remove_student(name, reason=""):
                               for r in mine})) or "Mistake Coach"
     cls = ", ".join(sorted({str(r["cls"]) for r in mine}, key=lambda c: int(c) if c.isdigit() else 0)) or "-"
     forget_student(name, ids, board=board, cls=cls, reason=reason)
+    forget_registration(name)
+    data.get("registry", {}).pop(next((k for k, e in data.get("registry", {}).items() if e["key"].lower() == name.lower()), None), None)
     data.setdefault("removed", []).insert(0, {"name": name, "board": board, "cls": cls, "reason": reason,
                                               "ts": datetime.now().astimezone().isoformat()})
     data["rows"] = [r for r in data.get("rows", []) if r["name"].lower() != name.lower()]
@@ -2165,6 +2515,7 @@ def hero(title, subtitle, cls=""):
 
 
 def initials(name):
+    name = re.sub(r"\s*\(MM-\d{4,6}\)$", "", name or "")
     return "".join(w[0] for w in name.split()[:2]).upper() or "?"
 
 
@@ -2202,6 +2553,18 @@ DESIGN_CSS = """<style>
 .empty {display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; background: white;
         border: 1px dashed #c7d2fe; border-radius: var(--mm-radius); padding: 28px 16px; color: var(--mm-muted); margin: 8px 0 16px 0;}
 .empty b {color: var(--mm-ink); font-size: 1.05rem;}
+.who-chip {display: flex; align-items: center; gap: 10px; background: white; border: 1px solid var(--mm-line);
+        border-radius: 14px; padding: 8px 14px; box-shadow: var(--mm-shadow);}
+.who-chip .avatar {width: 32px; height: 32px; font-size: .8rem;}
+.who-chip .sid, .sidpill {background: #eef2ff; color: #4338ca; border-radius: 999px; padding: 2px 10px; font-weight: 700;
+        font-size: .8rem; font-family: ui-monospace, Menlo, Consolas, monospace;}
+.newid {background: linear-gradient(120deg, #312e81, #4f46e5); color: white; border-radius: 16px; padding: 16px 20px; margin: 8px 0;}
+.newid .l {font-size: .8rem; opacity: .85; text-transform: uppercase; letter-spacing: 1px;}
+.newid .v {font-size: 2.2rem; font-weight: 800; letter-spacing: 2px; font-family: ui-monospace, Menlo, Consolas, monospace;}
+.newid .w {font-size: .9rem; opacity: .95;}
+.login-h {font-weight: 700; font-size: 1.05rem; color: var(--mm-ink);}
+[class*="_loginbox"] [data-testid="stForm"] input[type="text"] {font-size: 1rem !important; text-align: left !important;
+        font-weight: 500 !important;}
 /* sidebar menu: line icons */
 .st-key-view_radio [role="radiogroup"] label p::before {content: ""; display: inline-block; width: 18px; height: 18px;
        margin-right: 10px; vertical-align: -3px; background-color: currentColor; -webkit-mask-size: contain; mask-size: contain;
@@ -2590,7 +2953,8 @@ def cp_recall(student, topic):
 
 
 if view == "classwise":
-    class_practice.render(lang(), memory_on=memory_on, save=cp_save, recall=cp_recall)
+    class_practice.render(lang(), memory_on=saving_on(), save=cp_save, recall=cp_recall,
+                          login=lambda: student_login("cp"), who=lambda: (signed_in() or {}).get("key", ""))
     st.stop()
 
 # ----- Teacher view -----
@@ -2635,7 +2999,12 @@ if view == "teacher":
                 ai = getattr(res, "answer", None) or f"{t('no_answer')} {getattr(res, 'reason', '')}"
             except Exception as e:
                 ai = f"{t('no_answer')} {e}"
-        st.session_state.teacher = {"rows": rows, "ai": ai, "cp_rows": cp_rows, "removed": removed_list(records)}
+        try:
+            reg = dict(load_registry(force=True))
+        except Exception:
+            reg = dict(_REG)
+        st.session_state.teacher = {"rows": rows, "ai": ai, "cp_rows": cp_rows, "removed": removed_list(records),
+                                    "registry": reg}
 
     data = st.session_state.get("teacher")
     if not data:
@@ -2705,7 +3074,8 @@ if view == "teacher":
                         render_progress(pick)
 
         with tab_manage:
-            names = sorted({r["name"] for r in rows} | {r["name"] for r in data.get("cp_rows", [])}, key=str.lower)
+            names = sorted({r["name"] for r in rows} | {r["name"] for r in data.get("cp_rows", [])}
+                           | {e["key"] for e in data.get("registry", {}).values()}, key=str.lower)
             st.subheader(t("t_remove"))
             if names:
                 with st.container(border=True):
@@ -2713,29 +3083,30 @@ if view == "teacher":
             else:
                 st.caption(t("t_empty"))
             show_removed(data.get("removed", []))
+            show_registry(data.get("registry", {}))
     show_toasts()
     st.stop()
 
 # ----- Progress view -----
 if view == "progress":
     hero("📈 " + t("progress"), t("timeline"), "teal")
-    c_who, c_go = st.columns([3, 1], vertical_alignment="bottom")
-    who = c_who.text_input(t("progress_hint"), value=st.session_state.get("student", ""),
-                           placeholder=t("name_ph"))
-    if c_go.button(t("load_progress"), type="primary", disabled=not who.strip(), width="stretch"):
-        st.session_state.progress_for = who.strip()
-    if st.session_state.get("progress_for"):
-        render_progress(st.session_state.progress_for)
+    key = student_login("pg")
+    if key:
+        if saving_on():
+            render_progress(key)
+        else:
+            st.info(t("memory_off"))
     st.stop()
 
 # ----- Student view -----
 hero("MistakeMate 🧠", t("caption"))
 
-c_name, c_btn = st.columns([3, 1], vertical_alignment="bottom")
-name = c_name.text_input(t("name"), value=st.session_state.get("student", ""), placeholder=t("name_ph"))
-if c_btn.button(t("start"), type="primary", disabled=not name.strip(), width="stretch"):
-    start_session(name.strip(), memory_on)
+me_key = student_login("mc")
+if me_key and (st.session_state.get("student") != me_key or "level_correct" not in st.session_state):
+    start_session(me_key, saving_on())
     sidebar_user()
+if not me_key:
+    st.session_state.pop("student", None)
 show_toasts()
 
 if "student" in st.session_state and "level_correct" not in st.session_state:

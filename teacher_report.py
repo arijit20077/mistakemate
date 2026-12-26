@@ -134,6 +134,7 @@ def is_weak(c):
 
 
 def initials(name):
+    name = name.split(" (MM-")[0]
     return "".join(w[0] for w in name.split()[:2]).upper() or "?"
 
 

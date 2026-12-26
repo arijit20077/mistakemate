@@ -6,7 +6,9 @@ Flow:   Board  ->  Class (1 to 10)  ->  Topic  ->  a set of 10 questions (MCQ an
 app.py only calls   render(lang)   from here. All questions come from question_bank.py.
 """
 
+import base64
 import html
+import os
 
 import streamlit as st
 
@@ -15,6 +17,54 @@ from question_bank import BOOKS, BOARDS, CLASSES, CURRICULUM, make_question, top
 SET_SIZE = 10           # questions in one practice set
 BRAND = "#4f46e5"       # the one main colour; green / amber / red are used only for meaning (good / okay / needs help)
 BOARD_TAG = {"wb": "WB", "cbse": "CBSE", "icse": "ICSE"}
+
+# ---- Controlled colour. Set COLOURFUL = False to go back to the all-purple look. ----
+COLOURFUL = True
+BOARD_COL = {"wb": "#ea580c", "cbse": "#2563eb", "icse": "#0d9488"}      # West Bengal orange, CBSE blue, ICSE teal
+AREA_COL = {"arith": "#f59e0b", "algebra": "#8b5cf6", "geometry": "#0ea5e9", "data": "#ec4899", "other": "#64748b"}
+AREA_WORDS = {   # chapter name keywords -> maths area (first match wins)
+    "data": ("data", "statistic", "probability", "chart", "graph", "mean", "median", "mode", "handling", "pictograph", "tally"),
+    "algebra": ("algebra", "equation", "polynomial", "factor", "indice", "exponent", "power", "identit", "expression",
+                "variable", "linear", "quadratic", "progression", "matri", "logarithm", "inequation", "surd", "root"),
+    "arith": ("number", "fraction", "decimal", "interest", "percent", "profit", "loss", "ratio", "proportion", "addition",
+              "subtraction", "multiplication", "division", "money", "time", "measure", "integer", "rational", "real",
+              "hcf", "lcm", "gst", "tax", "banking", "share", "unitary", "average", "count", "place value", "weight", "length",
+              "capacity", "calendar", "simplification", "estimation", "bill", "partnership", "speed"),
+    "geometry": ("triangle", "circle", "angle", "line", "quadrilateral", "parallelogram", "polygon", "shape", "geometr",
+                 "construct", "symmetr", "area", "perimeter", "volume", "surface", "mensuration", "coordinate", "theorem",
+                 "similar", "congruen", "solid", "cube", "cylinder", "cone", "sphere", "pythagor", "rectangle", "square",
+                 "locus", "tangent", "chord", "height", "distance", "trigonometr", "space", "pattern", "map", "clock", "rhombus"),}
+AREA_NAME = {"en": {"arith": "Arithmetic", "algebra": "Algebra", "geometry": "Geometry", "data": "Data", "other": "Maths"},
+             "bn": {"arith": "পাটিগণিত", "algebra": "বীজগণিত", "geometry": "জ্যামিতি", "data": "রাশিবিজ্ঞান", "other": "গণিত"}}
+LOGO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logos")
+
+
+def bcol(board):
+    """The board's own colour (follows the student through class, chapter and quiz pages), or the brand purple."""
+    return BOARD_COL.get(board, BRAND) if COLOURFUL and board else BRAND
+
+
+AREA_FIRST = (("geometry", ("rectilinear", "reflection", "mid-point", "parallelopiped", "cylinder", "sphere", "cone")),
+              ("arith", ("arithmetic expression",)), ("algebra", ("expansion", "inequalit", "index", "variation")))
+
+
+def area_of(chapter_en):
+    name = chapter_en.lower()
+    for area, words in AREA_FIRST + tuple(AREA_WORDS.items()):
+        if any(w in name for w in words):
+            return area
+    return "other"
+
+
+def board_logo(board):
+    """<img> from logos/<board>.png (or .svg / .jpg / .webp) if the file is there; otherwise the WB / CBSE / ICSE badge."""
+    for ext, mime in (("png", "image/png"), ("svg", "image/svg+xml"), ("jpg", "image/jpeg"), ("webp", "image/webp")):
+        path = os.path.join(LOGO_DIR, f"{board}.{ext}")
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                data = base64.b64encode(f.read()).decode()
+            return f'<img class="blogo" src="data:{mime};base64,{data}" alt="{BOARD_TAG.get(board, board)} logo">'
+    return BOARD_TAG.get(board, board.upper())
 
 # Clean line icons (Lucide style, 24x24, stroke). icon("book") -> inline <svg>; app.py and teacher_report.py use them too.
 ICONS = {
@@ -55,7 +105,8 @@ S = {
     "en": {
         "title": "Practice by Class", "sub": "Pick your board, your class and a chapter from your textbook - then solve MCQ and integer-type questions.",
         "home": "Boards", "w1": "Pick your board and class", "w2": "Choose a chapter from your textbook",
-        "w3": "Solve 10 MCQ / integer questions", "w4": "MistakeMate remembers your mistakes", "step_board": "Step 1 · Choose your board", "step_class": "Step 2 · Choose your class",
+        "w3": "Solve 10 MCQ / integer questions",
+        "indep": "MistakeMate is an independent learning project. It is not affiliated with or endorsed by WBBPE, WBBSE, CBSE or CISCE; board names and logos belong to their owners.", "w4": "MistakeMate remembers your mistakes", "step_board": "Step 1 · Choose your board", "step_class": "Step 2 · Choose your class",
         "step_topic": "Step 3 · Choose a chapter", "class": "Class", "topics": "chapters", "choose": "Choose",
         "back": "← Back", "mode": "Question type", "mixed": "Mixed", "mcq": "MCQ", "int": "Integer",
         "mcq_short": "MCQ", "int_short": "Integer", "start": "Start practice  →", "q_of": "Question {i} of {n}",
@@ -80,7 +131,8 @@ S = {
     "bn": {
         "title": "শ্রেণি অনুযায়ী অনুশীলন", "sub": "তোমার বোর্ড, শ্রেণি আর পাঠ্যবইয়ের অধ্যায় বেছে নাও - তারপর MCQ ও পূর্ণসংখ্যার প্রশ্ন সমাধান করো।",
         "home": "বোর্ড", "w1": "বোর্ড আর শ্রেণি বেছে নাও", "w2": "পাঠ্যবইয়ের অধ্যায় বেছে নাও",
-        "w3": "১০টি MCQ / পূর্ণসংখ্যার প্রশ্ন করো", "w4": "MistakeMate তোমার ভুল মনে রাখে", "step_board": "ধাপ 1 · তোমার বোর্ড বেছে নাও", "step_class": "ধাপ 2 · তোমার শ্রেণি বেছে নাও",
+        "w3": "১০টি MCQ / পূর্ণসংখ্যার প্রশ্ন করো",
+        "indep": "MistakeMate একটি স্বাধীন শিক্ষা প্রকল্প। এটি WBBPE, WBBSE, CBSE বা CISCE-এর সঙ্গে যুক্ত বা তাদের অনুমোদিত নয়; বোর্ডের নাম ও লোগো তাদের নিজস্ব।", "w4": "MistakeMate তোমার ভুল মনে রাখে", "step_board": "ধাপ 1 · তোমার বোর্ড বেছে নাও", "step_class": "ধাপ 2 · তোমার শ্রেণি বেছে নাও",
         "step_topic": "ধাপ 3 · একটি অধ্যায় বেছে নাও", "class": "শ্রেণি", "topics": "টি অধ্যায়", "choose": "বেছে নাও",
         "back": "← ফিরে যাও", "mode": "প্রশ্নের ধরন", "mixed": "মিশ্র", "mcq": "MCQ", "int": "পূর্ণসংখ্যা",
         "mcq_short": "MCQ", "int_short": "পূর্ণসংখ্যা", "start": "অনুশীলন শুরু করো  →", "q_of": "প্রশ্ন {i} / {n}",
@@ -180,13 +232,20 @@ CSS = """<style>
 [class*="st-key-cpcard_"] button[kind="secondary"]:hover {background: #4f46e5; color: white; border-color: #4f46e5;}
 [class*="st-key-cpcard_"] button[kind="secondary"] p {font-weight: 600;}
 .bcard {padding: 22px 18px 12px 18px; border-top: 0;}
-.bcard .ic {width: 64px; height: 64px; border-radius: 16px; background: #eef2ff; color: #4338ca; font-size: 1.05rem;
+.bcard .ic {width: 84px; height: 84px; border-radius: 20px; background: color-mix(in srgb, var(--c) 12%, white); color: var(--c); font-size: 1.05rem;
             font-weight: 800; letter-spacing: .5px;}
-.bcard .pill {background: #eef2ff; color: #4338ca;}
+.bcard .pill {background: color-mix(in srgb, var(--c) 12%, white); color: var(--c);}
+.bcard {border-top: 5px solid var(--c) !important; border-radius: 16px 16px 0 0;}
+.bcard .blogo {width: 66px; height: 66px; object-fit: contain; border-radius: 50%; background: white;}
+.ccard .n {color: var(--c) !important;}
+.tcard .area {float: right; font-size: .7rem; font-weight: 700; border-radius: 999px; padding: 3px 9px; margin-top: 6px;
+              background: color-mix(in srgb, var(--c) 13%, white); color: color-mix(in srgb, var(--c) 80%, black);}
+.tcard {box-shadow: inset 4px 0 0 var(--c) !important;}
 .ccard {padding: 16px 8px 8px 8px; border-top: 0;}
 .ccard .n {color: #1e1b4b;}
 .tcard {padding: 14px 16px 12px 16px; border-left: 0; min-height: 0;}
 .tcard .num {display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px;
+             background: color-mix(in srgb, var(--c) 13%, white) !important; color: color-mix(in srgb, var(--c) 80%, black) !important;
              background: #eef2ff; color: #4338ca; font-weight: 800; font-size: .9rem;}
 .tcard .ic {font-size: 1rem;}
 .bookline {font-size: .9rem; color: #475467; margin: -2px 0 8px 0;}
@@ -195,7 +254,10 @@ CSS = """<style>
               padding: 10px 12px; font-size: .86rem; font-weight: 600; color: #1e1b4b;}
 .welcome .wi {flex: 0 0 34px; height: 34px; border-radius: 10px; background: #eef2ff; display: flex; align-items: center;
               justify-content: center;}
-.crumb.on {background: #4f46e5;}
+.crumb.on {background: var(--c, #4f46e5);}
+.qcard {border-color: color-mix(in srgb, var(--c) 40%, white) !important;
+        background: linear-gradient(180deg, #ffffff 0%, color-mix(in srgb, var(--c) 7%, white) 100%) !important;}
+.qcard .meta {color: var(--c) !important;}
 @media (max-width: 900px) {.welcome {grid-template-columns: 1fr 1fr;}}
 @media (max-width: 520px) {.welcome {grid-template-columns: 1fr 1fr; gap: 8px;} .welcome .ws {font-size: .78rem; padding: 8px;}
   .welcome .wi {flex-basis: 28px; height: 28px;}}
@@ -217,6 +279,9 @@ HOOKS = {}            # memory callbacks given by app.py: save(student, kind, te
 
 
 def _student():
+    """The signed-in student's memory key (app.py's sign-in), or the typed name in the old setup."""
+    if HOOKS.get("who"):
+        return (HOOKS["who"]() or "").strip()
     return (st.session_state.get("cp_name") or "").strip()
 
 
@@ -290,7 +355,7 @@ def _parse_int(raw):
 
 def _crumbs():
     b, c, ti = st.session_state.get("cp_board"), st.session_state.get("cp_class"), st.session_state.get("cp_topic")
-    col = BRAND
+    col = bcol(b)
     items = [(s("home"), b is None)]
     if b:
         items.append((_board_name(b), c is None))
@@ -314,17 +379,18 @@ def _pick_board():
     for col, (k, b) in zip(cols, BOARDS.items()):
         n_topics = sum(len(CURRICULUM[k][c]) for c in CLASSES)          # chapters across Class 1-10
         with col, st.container(key=f"cpcard_b_{k}"):
-            st.markdown(f'<div class="bcard" style="--c:{BRAND}"><div class="ic">{BOARD_TAG.get(k, k.upper())}</div>'
+            st.markdown(f'<div class="bcard" style="--c:{bcol(k)}"><div class="ic">{board_logo(k)}</div>'
                         f'<div class="nm">{b[_lang()]}</div><div class="fl">{b["full_" + _lang()]}</div>'
                         f'<span class="pill">{s("board_classes")} · {n_topics} {s("topics")}</span></div>',
                         unsafe_allow_html=True)
             st.button(f"{s('choose')} {b[_lang()]}  →", key=f"cp_b_{k}", type="primary", width="stretch",
                       on_click=_go, kwargs={"cp_board": k, "cp_class": None})
     st.caption(s("note"))
+    st.caption(s("indep"))
 
 
 def _pick_class(board):
-    col = BRAND
+    col = bcol(board)
     c_back, c_h = st.columns([1, 5], vertical_alignment="center")
     c_back.button(s("back"), key="cp_back_b", on_click=_go, kwargs={"cp_board": None}, width="stretch")
     c_h.markdown(f'<div class="steph" style="margin:0">{s("step_class")}</div>', unsafe_allow_html=True)
@@ -339,15 +405,19 @@ def _pick_class(board):
 
 
 def _pick_topic(board, cls):
-    colour = BRAND
+    colour = bcol(board)
     c_back, c_h = st.columns([1, 5], vertical_alignment="center")
     c_back.button(s("back"), key="cp_back_c", on_click=_go, kwargs={"cp_class": None}, width="stretch")
     c_h.markdown(f'<div class="steph" style="margin:0">{s("step_topic")}</div>', unsafe_allow_html=True)
 
-    st.markdown(f'<div class="bookline">{icon("book", 16, BRAND)} {s("book")}: <b>{html.escape(BOOKS[board][cls])}</b></div>',
+    st.markdown(f'<div class="bookline">{icon("book", 16, colour)} {s("book")}: <b>{html.escape(BOOKS[board][cls])}</b></div>',
                 unsafe_allow_html=True)
-    c_name, c_mode = st.columns([2, 3], vertical_alignment="bottom")
-    c_name.text_input(s("your_name"), key="cp_name", placeholder=s("name_ph"))
+    if HOOKS.get("login"):
+        HOOKS["login"]()            # one sign-in with a student ID (from app.py)
+        c_mode = st.container()
+    else:
+        c_name, c_mode = st.columns([2, 3], vertical_alignment="bottom")
+        c_name.text_input(s("your_name"), key="cp_name", placeholder=s("name_ph"))
     modes = {"mixed": s("mixed"), "mcq": s("mcq"), "int": s("int")}
     kind = c_mode.radio(s("mode"), list(modes), format_func=modes.get, horizontal=True, key="cp_mode")
 
@@ -361,8 +431,11 @@ def _pick_topic(board, cls):
                 f'<span class="tchip int">{s("int_short")}</span>' if "int" in types else "")
             if not types:
                 chips = f'<span class="tchip none">{s("no_quiz")}</span>'
+            area = area_of(en) if COLOURFUL else "other"
+            acol = AREA_COL[area] if COLOURFUL else colour
             with col, st.container(key=f"cpcard_t_{ti}"):
-                st.markdown(f'<div class="tcard" style="--c:{colour}"><div class="ic"><span class="num">{ti + 1:02d}</span>'
+                st.markdown(f'<div class="tcard" style="--c:{acol}"><div class="ic"><span class="num">{ti + 1:02d}</span>'
+                            + (f'<span class="area">{AREA_NAME[_lang()][area]}</span>' if COLOURFUL else "") +
                             f'</div>'
                             f'<div class="nm">{html.escape(bn if _lang() == "bn" else en)}</div>{chips}</div>',
                             unsafe_allow_html=True)
@@ -425,7 +498,7 @@ def _next():
 
 def _quiz(board, cls, ti):
     sset = st.session_state.cp_set
-    colour = BRAND
+    colour = bcol(board)
     lang = _lang()
     i, qs = sset["i"], sset["qs"]
     q = qs[i]
@@ -497,7 +570,7 @@ def _quiz(board, cls, ti):
 
 def _result(board, cls, ti):
     sset = st.session_state.cp_set
-    colour = BRAND
+    colour = bcol(board)
     lang = _lang()
     n = len(sset["qs"])
     right = sum(r["ok"] for r in sset["results"])
@@ -510,12 +583,12 @@ def _result(board, cls, ti):
                   board=board, cls=str(cls), topic=topic, right=str(right), wrong=str(n - right))
     st.markdown(f"### {s('result')}")
     m = mastery(sset["results"])
-    badge, bcol = mastery_badge(m)
+    badge, badge_col = mastery_badge(m)
     ring_col = "#10b981" if pct >= 80 else "#f59e0b" if pct >= 50 else "#ef4444"
     msg = s("great") if pct >= 80 else s("good") if pct >= 50 else s("keep")
     en, bn, _ = topics_for(board, cls)[ti]
     st.markdown(f'<div class="ringwrap">{ring_svg(pct, ring_col)}<div class="msg"><b>{html.escape(bn if lang == "bn" else en)}</b>'
-                f'<p>{msg}</p><span class="mbadge" style="background:{bcol}1f;color:{bcol}">{badge} · {s("mastery")} {m}/100</span>'
+                f'<p>{msg}</p><span class="mbadge" style="background:{badge_col}1f;color:{badge_col}">{badge} · {s("mastery")} {m}/100</span>'
                 f'<p style="font-size:.82rem">💡 {s("m_tip")}</p></div></div>', unsafe_allow_html=True)
     st.markdown(
         f'<div class="cpres">'
@@ -540,12 +613,12 @@ def _result(board, cls, ti):
                         f'<b>{html.escape(str(q["ans"]))}</b></small></div>', unsafe_allow_html=True)
 
 
-def render(lang="en", memory_on=False, save=None, recall=None):
+def render(lang="en", memory_on=False, save=None, recall=None, login=None, who=None):
     """Draw the whole Practice-by-Class page.
     save(student, kind, text, **labels) and recall(student, topic) connect it to Geniffy memory (from app.py)."""
     st.session_state.lang = lang
-    HOOKS.update(memory_on=memory_on, save=save, recall=recall)
-    if not st.session_state.get("cp_name") and st.session_state.get("student"):
+    HOOKS.update(memory_on=memory_on, save=save, recall=recall, login=login, who=who)
+    if not who and not st.session_state.get("cp_name") and st.session_state.get("student"):
         st.session_state.cp_name = st.session_state.student
     for k in ("cp_board", "cp_class", "cp_topic", "cp_set"):
         st.session_state.setdefault(k, None)
