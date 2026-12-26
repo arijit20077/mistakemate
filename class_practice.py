@@ -13,16 +13,54 @@ import streamlit as st
 from question_bank import BOOKS, BOARDS, CLASSES, CURRICULUM, make_question, topic_icon, topic_types, topics_for
 
 SET_SIZE = 10           # questions in one practice set
+BRAND = "#4f46e5"       # the one main colour; green / amber / red are used only for meaning (good / okay / needs help)
+BOARD_TAG = {"wb": "WB", "cbse": "CBSE", "icse": "ICSE"}
+
+# Clean line icons (Lucide style, 24x24, stroke). icon("book") -> inline <svg>; app.py and teacher_report.py use them too.
+ICONS = {
+    "book": '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    "target": '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    "trend": '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+    "users": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>'
+             '<path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    "cap": '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+    "check": '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+    "file": '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>'
+            '<line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+    "alert": '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>'
+             '<line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    "school": '<line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/>'
+              '<line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/>',
+    "layers": '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+    "trophy": '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/>'
+              '<path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>'
+              '<path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    "x": '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
+    "brain": '<path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 '
+             '2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 '
+             '2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04Z"/>',
+    "list": '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>'
+            '<line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+    "trash": '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/>'
+             '<path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+}
+
+
+def icon(name, size=20, colour="currentColor", width=2):
+    return (f'<svg class="ico" width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{colour}" '
+            f'stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.18em">'
+            f'{ICONS[name]}</svg>')
 
 S = {
     "en": {
         "title": "Practice by Class", "sub": "Pick your board, your class and a chapter from your textbook - then solve MCQ and integer-type questions.",
-        "home": "Boards", "step_board": "Step 1 · Choose your board", "step_class": "Step 2 · Choose your class",
+        "home": "Boards", "w1": "Pick your board and class", "w2": "Choose a chapter from your textbook",
+        "w3": "Solve 10 MCQ / integer questions", "w4": "MistakeMate remembers your mistakes", "step_board": "Step 1 · Choose your board", "step_class": "Step 2 · Choose your class",
         "step_topic": "Step 3 · Choose a chapter", "class": "Class", "topics": "chapters", "choose": "Choose",
-        "back": "← Back", "mode": "Question type", "mixed": "🔀 Mixed", "mcq": "🔘 MCQ", "int": "🔢 Integer",
-        "mcq_short": "MCQ", "int_short": "Integer", "start": "Start practice ▶", "q_of": "Question {i} of {n}",
+        "back": "← Back", "mode": "Question type", "mixed": "Mixed", "mcq": "MCQ", "int": "Integer",
+        "mcq_short": "MCQ", "int_short": "Integer", "start": "Start practice  →", "q_of": "Question {i} of {n}",
         "pick": "Choose one answer:", "type_int": "Type your answer (a whole number):", "check": "Check answer",
-        "next": "Next question ➜", "finish": "See my result 🏁", "quit": "✖ Stop this set",
+        "next": "Next question ➜", "finish": "See my result  →", "quit": "✖ Stop this set",
         "right": "Correct! Well done.", "wrong": "Not quite. The correct answer is **{a}**.", "how": "How to solve",
         "not_int": "Please type a whole number, for example 42 or -7.", "pick_first": "Pick an option first.",
         "result": "Your result", "score": "Score", "correct": "Correct", "wrong_n": "Wrong", "acc": "Accuracy",
@@ -41,12 +79,13 @@ S = {
     },
     "bn": {
         "title": "শ্রেণি অনুযায়ী অনুশীলন", "sub": "তোমার বোর্ড, শ্রেণি আর পাঠ্যবইয়ের অধ্যায় বেছে নাও - তারপর MCQ ও পূর্ণসংখ্যার প্রশ্ন সমাধান করো।",
-        "home": "বোর্ড", "step_board": "ধাপ 1 · তোমার বোর্ড বেছে নাও", "step_class": "ধাপ 2 · তোমার শ্রেণি বেছে নাও",
+        "home": "বোর্ড", "w1": "বোর্ড আর শ্রেণি বেছে নাও", "w2": "পাঠ্যবইয়ের অধ্যায় বেছে নাও",
+        "w3": "১০টি MCQ / পূর্ণসংখ্যার প্রশ্ন করো", "w4": "MistakeMate তোমার ভুল মনে রাখে", "step_board": "ধাপ 1 · তোমার বোর্ড বেছে নাও", "step_class": "ধাপ 2 · তোমার শ্রেণি বেছে নাও",
         "step_topic": "ধাপ 3 · একটি অধ্যায় বেছে নাও", "class": "শ্রেণি", "topics": "টি অধ্যায়", "choose": "বেছে নাও",
-        "back": "← ফিরে যাও", "mode": "প্রশ্নের ধরন", "mixed": "🔀 মিশ্র", "mcq": "🔘 MCQ", "int": "🔢 পূর্ণসংখ্যা",
-        "mcq_short": "MCQ", "int_short": "পূর্ণসংখ্যা", "start": "অনুশীলন শুরু করো ▶", "q_of": "প্রশ্ন {i} / {n}",
+        "back": "← ফিরে যাও", "mode": "প্রশ্নের ধরন", "mixed": "মিশ্র", "mcq": "MCQ", "int": "পূর্ণসংখ্যা",
+        "mcq_short": "MCQ", "int_short": "পূর্ণসংখ্যা", "start": "অনুশীলন শুরু করো  →", "q_of": "প্রশ্ন {i} / {n}",
         "pick": "একটি উত্তর বেছে নাও:", "type_int": "তোমার উত্তর লেখো (পূর্ণসংখ্যা):", "check": "উত্তর মিলিয়ে দেখো",
-        "next": "পরের প্রশ্ন ➜", "finish": "আমার ফল দেখো 🏁", "quit": "✖ এই সেট বন্ধ করো",
+        "next": "পরের প্রশ্ন ➜", "finish": "আমার ফল দেখো  →", "quit": "✖ এই সেট বন্ধ করো",
         "right": "একদম ঠিক! দারুণ।", "wrong": "হয়নি। সঠিক উত্তর **{a}**।", "how": "কীভাবে সমাধান করবে",
         "not_int": "একটি পূর্ণসংখ্যা লেখো, যেমন 42 বা -7।", "pick_first": "আগে একটি উত্তর বেছে নাও।",
         "result": "তোমার ফল", "score": "স্কোর", "correct": "ঠিক", "wrong_n": "ভুল", "acc": "নির্ভুলতা",
@@ -126,6 +165,40 @@ CSS = """<style>
 .stMain [data-testid="stForm"] [role="radiogroup"] label p {font-size: 1.05rem; font-weight: 700; color: #1e1b4b;}
 .stMain [data-testid="stForm"] input[type="text"] {font-size: 1.3rem; font-weight: 700; text-align: center;}
 @media (max-width: 700px) {.stMain [data-testid="stForm"] [role="radiogroup"] {grid-template-columns: 1fr;}}
+/* ===== design system: one card = one container (text + its button) ===== */
+[class*="st-key-cpcard_"] {background: white; border: 1px solid #e6e8f2; border-radius: 16px; padding: 0 0 12px 0 !important;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 12px rgba(16, 24, 40, .05); gap: 6px !important;
+    transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; overflow: hidden;}
+[class*="st-key-cpcard_"]:hover {transform: translateY(-3px); border-color: #c7d2fe;
+    box-shadow: 0 10px 24px rgba(79, 70, 229, .12);}
+[class*="st-key-cpcard_"] .bcard, [class*="st-key-cpcard_"] .ccard, [class*="st-key-cpcard_"] .tcard {
+    box-shadow: none !important; border: 0 !important; background: transparent !important; transform: none !important;
+    min-height: 0;}
+[class*="st-key-cpcard_"] [data-testid="stButton"], [class*="st-key-cpcard_"] .stButton {padding: 0 12px;}
+[class*="st-key-cpcard_"] button {border-radius: 10px !important;}
+[class*="st-key-cpcard_"] button[kind="secondary"] {background: #f5f5ff; border: 1px solid #e0e7ff; color: #4338ca;}
+[class*="st-key-cpcard_"] button[kind="secondary"]:hover {background: #4f46e5; color: white; border-color: #4f46e5;}
+[class*="st-key-cpcard_"] button[kind="secondary"] p {font-weight: 600;}
+.bcard {padding: 22px 18px 12px 18px; border-top: 0;}
+.bcard .ic {width: 64px; height: 64px; border-radius: 16px; background: #eef2ff; color: #4338ca; font-size: 1.05rem;
+            font-weight: 800; letter-spacing: .5px;}
+.bcard .pill {background: #eef2ff; color: #4338ca;}
+.ccard {padding: 16px 8px 8px 8px; border-top: 0;}
+.ccard .n {color: #1e1b4b;}
+.tcard {padding: 14px 16px 12px 16px; border-left: 0; min-height: 0;}
+.tcard .num {display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px;
+             background: #eef2ff; color: #4338ca; font-weight: 800; font-size: .9rem;}
+.tcard .ic {font-size: 1rem;}
+.bookline {font-size: .9rem; color: #475467; margin: -2px 0 8px 0;}
+.welcome {display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0 0 16px 0;}
+.welcome .ws {display: flex; align-items: center; gap: 10px; background: white; border: 1px solid #e6e8f2; border-radius: 14px;
+              padding: 10px 12px; font-size: .86rem; font-weight: 600; color: #1e1b4b;}
+.welcome .wi {flex: 0 0 34px; height: 34px; border-radius: 10px; background: #eef2ff; display: flex; align-items: center;
+              justify-content: center;}
+.crumb.on {background: #4f46e5;}
+@media (max-width: 900px) {.welcome {grid-template-columns: 1fr 1fr;}}
+@media (max-width: 520px) {.welcome {grid-template-columns: 1fr 1fr; gap: 8px;} .welcome .ws {font-size: .78rem; padding: 8px;}
+  .welcome .wi {flex-basis: 28px; height: 28px;}}
 .mastery {display: flex; align-items: center; gap: 12px; background: white; border-radius: 14px; padding: 10px 14px;
           box-shadow: 0 4px 12px rgba(30,27,75,.07); font-family: 'Poppins', sans-serif; margin: 4px 0 6px 0;}
 .mastery .lbl {font-size: .72rem; font-weight: 800; color: #6b7280; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap;}
@@ -217,44 +290,48 @@ def _parse_int(raw):
 
 def _crumbs():
     b, c, ti = st.session_state.get("cp_board"), st.session_state.get("cp_class"), st.session_state.get("cp_topic")
-    col = BOARDS[b]["colour"] if b else "#4f46e5"
-    items = [("🏫 " + s("home"), b is None)]
+    col = BRAND
+    items = [(s("home"), b is None)]
     if b:
-        items.append((f"{BOARDS[b]['icon']} {_board_name(b)}", c is None))
+        items.append((_board_name(b), c is None))
     if c:
-        items.append((f"🎒 {_class_name(c)}", ti is None))
+        items.append((_class_name(c), ti is None))
     if ti is not None:
         en, bn, _ = topics_for(b, c)[ti]
-        items.append((f"{topic_icon(en)} {bn if _lang() == 'bn' else en}", True))
+        items.append((bn if _lang() == 'bn' else en, True))
     parts = [f'<span class="crumb{" on" if on else ""}">{html.escape(txt)}</span>' for txt, on in items]
     st.markdown(f'<div class="crumbs" style="--c:{col}">' + '<span class="sep">›</span>'.join(parts) + "</div>",
                 unsafe_allow_html=True)
 
 
 def _pick_board():
+    steps = [("school", s("w1")), ("layers", s("w2")), ("check", s("w3")), ("brain", s("w4"))]
+    st.markdown('<div class="welcome">' + "".join(
+        f'<div class="ws"><span class="wi">{icon(ic, 18, BRAND)}</span><span>{html.escape(txt)}</span></div>' for ic, txt in steps)
+        + '</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="steph">{s("step_board")}</div>', unsafe_allow_html=True)
     cols = st.columns(3)
     for col, (k, b) in zip(cols, BOARDS.items()):
         n_topics = sum(len(CURRICULUM[k][c]) for c in CLASSES)          # chapters across Class 1-10
-        with col:
-            st.markdown(f'<div class="bcard" style="--c:{b["colour"]}"><div class="ic">{b["icon"]}</div>'
+        with col, st.container(key=f"cpcard_b_{k}"):
+            st.markdown(f'<div class="bcard" style="--c:{BRAND}"><div class="ic">{BOARD_TAG.get(k, k.upper())}</div>'
                         f'<div class="nm">{b[_lang()]}</div><div class="fl">{b["full_" + _lang()]}</div>'
                         f'<span class="pill">{s("board_classes")} · {n_topics} {s("topics")}</span></div>',
                         unsafe_allow_html=True)
-            st.button(f"{s('choose')} {b[_lang()]}", key=f"cp_b_{k}", type="primary", width="stretch",
+            st.button(f"{s('choose')} {b[_lang()]}  →", key=f"cp_b_{k}", type="primary", width="stretch",
                       on_click=_go, kwargs={"cp_board": k, "cp_class": None})
-    st.caption("ℹ️ " + s("note"))
+    st.caption(s("note"))
 
 
 def _pick_class(board):
-    col = BOARDS[board]["colour"]
+    col = BRAND
     c_back, c_h = st.columns([1, 5], vertical_alignment="center")
     c_back.button(s("back"), key="cp_back_b", on_click=_go, kwargs={"cp_board": None}, width="stretch")
     c_h.markdown(f'<div class="steph" style="margin:0">{s("step_class")}</div>', unsafe_allow_html=True)
     for row in (CLASSES[:5], CLASSES[5:]):
         cols = st.columns(5)
         for c, n in zip(cols, row):
-            with c:
+            with c, st.container(key=f"cpcard_c_{n}"):
                 st.markdown(f'<div class="ccard" style="--c:{col}"><div class="l">{s("class")}</div>'
                             f'<div class="n">{n}</div><div class="t">{len(CURRICULUM[board][n])} {s("topics")}</div></div>',
                             unsafe_allow_html=True)
@@ -262,12 +339,13 @@ def _pick_class(board):
 
 
 def _pick_topic(board, cls):
-    colour = BOARDS[board]["colour"]
+    colour = BRAND
     c_back, c_h = st.columns([1, 5], vertical_alignment="center")
     c_back.button(s("back"), key="cp_back_c", on_click=_go, kwargs={"cp_class": None}, width="stretch")
     c_h.markdown(f'<div class="steph" style="margin:0">{s("step_topic")}</div>', unsafe_allow_html=True)
 
-    st.caption(f"📖 {s('book')}: {BOOKS[board][cls]}")
+    st.markdown(f'<div class="bookline">{icon("book", 16, BRAND)} {s("book")}: <b>{html.escape(BOOKS[board][cls])}</b></div>',
+                unsafe_allow_html=True)
     c_name, c_mode = st.columns([2, 3], vertical_alignment="bottom")
     c_name.text_input(s("your_name"), key="cp_name", placeholder=s("name_ph"))
     modes = {"mixed": s("mixed"), "mcq": s("mcq"), "int": s("int")}
@@ -283,9 +361,9 @@ def _pick_topic(board, cls):
                 f'<span class="tchip int">{s("int_short")}</span>' if "int" in types else "")
             if not types:
                 chips = f'<span class="tchip none">{s("no_quiz")}</span>'
-            with col:
-                st.markdown(f'<div class="tcard" style="--c:{colour}"><div class="ic">{topic_icon(en)}'
-                            f'<span class="chno">{s("ch")} {ti + 1}</span></div>'
+            with col, st.container(key=f"cpcard_t_{ti}"):
+                st.markdown(f'<div class="tcard" style="--c:{colour}"><div class="ic"><span class="num">{ti + 1:02d}</span>'
+                            f'</div>'
                             f'<div class="nm">{html.escape(bn if _lang() == "bn" else en)}</div>{chips}</div>',
                             unsafe_allow_html=True)
                 can = bool(types) and (kind != "int" or "int" in types)
@@ -347,7 +425,7 @@ def _next():
 
 def _quiz(board, cls, ti):
     sset = st.session_state.cp_set
-    colour = BOARDS[board]["colour"]
+    colour = BRAND
     lang = _lang()
     i, qs = sset["i"], sset["qs"]
     q = qs[i]
@@ -377,7 +455,7 @@ def _quiz(board, cls, ti):
         else:
             st.caption(s("mem_none"))
     tlabel = s("mcq_short") if q["type"] == "mcq" else s("int_short")
-    meta = (f'{BOARDS[board]["icon"]} {_board_name(board)} · {_class_name(cls)} · {html.escape(bn if lang == "bn" else en)}'
+    meta = (f'{_board_name(board)} · {_class_name(cls)} · {html.escape(bn if lang == "bn" else en)}'
             f'<span class="qtype {q["type"]}">{tlabel}</span>')
     st.markdown(f'<div class="qcard" style="--c:{colour}"><div class="meta">{meta}</div>'
                 f'<div class="q word">{html.escape(q[lang])}</div></div>', unsafe_allow_html=True)
@@ -419,7 +497,7 @@ def _quiz(board, cls, ti):
 
 def _result(board, cls, ti):
     sset = st.session_state.cp_set
-    colour = BOARDS[board]["colour"]
+    colour = BRAND
     lang = _lang()
     n = len(sset["qs"])
     right = sum(r["ok"] for r in sset["results"])
@@ -430,7 +508,7 @@ def _result(board, cls, ti):
         _remember("score", f"[score] right={right} wrong={n - right} | Class practice set on {BOARDS[board]['en']} "
                            f"Class {cls}, chapter '{topic}': {right} of {n} correct ({pct}%).",
                   board=board, cls=str(cls), topic=topic, right=str(right), wrong=str(n - right))
-    st.markdown(f"### 🏁 {s('result')}")
+    st.markdown(f"### {s('result')}")
     m = mastery(sset["results"])
     badge, bcol = mastery_badge(m)
     ring_col = "#10b981" if pct >= 80 else "#f59e0b" if pct >= 50 else "#ef4444"
@@ -454,7 +532,7 @@ def _result(board, cls, ti):
               on_click=_start_set, args=(board, cls, ti, sset["kind"]))
     c2.button(s("other"), width="stretch", key="cp_other", on_click=_go, kwargs={"cp_topic": None})
 
-    with st.expander("📝 " + s("review")):
+    with st.expander(s("review")):
         for k, (q, r) in enumerate(zip(sset["qs"], sset["results"]), 1):
             mark, c = ("✅", "#10b981") if r["ok"] else ("❌", "#ef4444")
             st.markdown(f'<div class="rv" style="--c:{c}">{mark} <b>{k}.</b> {html.escape(q[lang])}<br>'
@@ -472,7 +550,7 @@ def render(lang="en", memory_on=False, save=None, recall=None):
     for k in ("cp_board", "cp_class", "cp_topic", "cp_set"):
         st.session_state.setdefault(k, None)
     st.markdown(CSS, unsafe_allow_html=True)
-    st.markdown(f'<div class="hero blue"><h1>📚 {s("title")}</h1><p>{s("sub")}</p></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="hero blue"><h1><span class="hico">{icon("book", 30, "white")}</span>{s("title")}</h1><p>{s("sub")}</p></div>', unsafe_allow_html=True)
     _crumbs()
 
     b, c, ti, sset = (st.session_state.cp_board, st.session_state.cp_class,

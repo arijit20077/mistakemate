@@ -447,6 +447,8 @@ T = {
         "t_remove_what": "This deletes ALL of {name}'s saved work: Practice by Class scores and wrong answers, "
                          "Mistake Coach mistakes and badges, and their Geniffy memory. {name} disappears from both reports. "
                          "Only their name, board, class and your reason are kept, in the Removed students list.",
+        "t_manage": "Manage students", "t_empty_title": "No report loaded yet",
+        "t_empty_hint": "Press the button above to load every student's practice from Geniffy memory.",
         "t_reason": "Reason for removing", "t_reason_ph": "e.g. Left the school / test account / moved to another batch",
         "t_reason_need": "Type the reason first - then you can remove.", "t_removed_list": "Removed students",
         "t_removed_none": "No students removed yet.", "t_r_name": "Student", "t_r_board": "Board", "t_r_class": "Class",
@@ -587,6 +589,8 @@ T = {
         "t_remove_what": "এতে {name}-এর সব কাজ মুছে যাবে: শ্রেণি অনুযায়ী অনুশীলনের স্কোর ও ভুল উত্তর, ভুল-সংশোধন কোচের ভুল ও ব্যাজ, "
                          "আর Geniffy মেমরি। {name} দুটো রিপোর্ট থেকেই সরে যাবে। শুধু নাম, বোর্ড, শ্রেণি আর তোমার কারণ "
                          "“মুছে ফেলা ছাত্রছাত্রী” তালিকায় থাকবে।",
+        "t_manage": "ছাত্রছাত্রী পরিচালনা", "t_empty_title": "এখনও রিপোর্ট লোড হয়নি",
+        "t_empty_hint": "উপরের বোতাম টিপে Geniffy মেমরি থেকে সব ছাত্রছাত্রীর অনুশীলন লোড করো।",
         "t_reason": "মুছে ফেলার কারণ", "t_reason_ph": "যেমন: স্কুল ছেড়ে দিয়েছে / টেস্ট অ্যাকাউন্ট / অন্য ব্যাচে গেছে",
         "t_reason_need": "আগে কারণ লেখো - তারপর মুছতে পারবে।", "t_removed_list": "মুছে ফেলা ছাত্রছাত্রী",
         "t_removed_none": "এখনও কাউকে মোছা হয়নি।", "t_r_name": "ছাত্র/ছাত্রী", "t_r_board": "বোর্ড", "t_r_class": "শ্রেণি",
@@ -1082,11 +1086,6 @@ def remove_student(name, reason=""):
 def show_cp_report(cp_rows):
     """Teacher view: the Practice by Class dashboard (teacher_report.py) - class-wise lists, chapters, Excel download."""
     teacher_report.render(cp_rows, lang(), nice_time)
-    names = sorted({r["name"] for r in cp_rows}, key=str.lower)
-    if names:
-        with st.expander("🗑️ " + t("t_remove")):
-            removal_box(names, "cp_")
-    show_removed(st.session_state.get("teacher", {}).get("removed", []))
 
 
 def removal_box(names, prefix):
@@ -1109,7 +1108,8 @@ def removal_box(names, prefix):
 
 def show_removed(removed):
     """The Removed students list: name, board, class, reason, date."""
-    with st.expander(f"📋 {t('t_removed_list')} ({len(removed)})"):
+    st.subheader(f"{t('t_removed_list')} ({len(removed)})")
+    with st.container():
         if not removed:
             st.caption(t("t_removed_none"))
             return
@@ -2154,7 +2154,13 @@ table.colcalc tr.res td {border-top: 3px solid #1e1b4b; color: #059669;}
 """, unsafe_allow_html=True)
 
 
+HERO_ICON = {"amber": "users", "teal": "trend", "": "target"}
+
+
 def hero(title, subtitle, cls=""):
+    """Page header: one style for every page, a line icon instead of an emoji."""
+    title = re.sub(r"^[^\w(]+", "", re.sub(r"\s*[^\w\s()'-]+$", "", title)).strip()
+    title = f'<span class="hico">{class_practice.icon(HERO_ICON.get(cls, "target"), 30, "white", 2)}</span>{title}'
     st.markdown(f'<div class="hero {cls}"><h1>{title}</h1><p>{subtitle}</p></div>', unsafe_allow_html=True)
 
 
@@ -2162,12 +2168,55 @@ def initials(name):
     return "".join(w[0] for w in name.split()[:2]).upper() or "?"
 
 
-PAGE_BG = {
-    "student": "radial-gradient(circle at 0% 0%, #ede9fe 0%, #fbfaff 40%, #fdf2f8 100%)",
-    "progress": "linear-gradient(160deg, #d1fae5 0%, #ecfdf5 30%, #f8fafc 100%)",
-    "teacher": "linear-gradient(160deg, #ffedd5 0%, #fff7ed 30%, #fdf2f8 100%)",
-    "classwise": "linear-gradient(160deg, #e0f2fe 0%, #f0f9ff 30%, #f5f3ff 100%)",
+PAGE_BG = {   # one calm background everywhere (design system)
+    "student": "#f6f7fb", "progress": "#f6f7fb", "teacher": "#f6f7fb", "classwise": "#f6f7fb",
 }
+
+
+
+DESIGN_CSS = """<style>
+/* ===== MistakeMate design system: one purple, meaning colours, one font, same corners / spacing / shadows ===== */
+:root {--mm-brand: #4f46e5; --mm-brand-2: #6d28d9; --mm-ink: #101828; --mm-muted: #475467; --mm-line: #e6e8f2;
+       --mm-radius: 16px; --mm-shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 12px rgba(16,24,40,.05);}
+.stMain h1, .stMain h2, .stMain h3 {color: var(--mm-ink); letter-spacing: -.01em;}
+.stMain h3 {font-size: 1.25rem !important; font-weight: 700 !important;}
+.hero, .hero.blue, .hero.teal, .hero.amber {background: linear-gradient(120deg, #312e81 0%, #4f46e5 55%, #6d28d9 100%) !important;
+       border-radius: 20px !important; box-shadow: 0 10px 30px rgba(79, 70, 229, .18) !important; padding: 26px 30px !important;}
+.hero:after, .hero.blue:after {opacity: .10 !important;}
+.hero h1 {font-size: 1.9rem !important; display: flex !important; align-items: center; gap: 14px;}
+.hero .hico {margin-right: 14px;}
+.stMain button[kind="primary"]:disabled {background: #c7d2fe !important; border-color: #c7d2fe !important; color: white !important;}
+.stMain button[kind="primary"]:disabled p {color: white !important;}
+.hero .hico {display: inline-flex; width: 48px; height: 48px; border-radius: 14px; background: rgba(255,255,255,.16);
+             align-items: center; justify-content: center; flex: 0 0 48px;}
+.stMain button[kind="primary"] {background: var(--mm-brand) !important; border-color: var(--mm-brand) !important;
+       border-radius: 10px !important; box-shadow: 0 1px 2px rgba(16,24,40,.08);}
+.stMain button[kind="primary"]:hover {background: #4338ca !important; border-color: #4338ca !important;}
+.stMain button[kind="secondary"] {border-radius: 10px !important;}
+.stMain [data-testid="stExpander"] details, .stMain [data-testid="stVerticalBlockBorderWrapper"] {border-radius: var(--mm-radius) !important;}
+.stMain [role="tablist"] {gap: 6px; border-bottom: 1px solid var(--mm-line);}
+.stMain [role="tab"] {padding: 10px 14px !important; border-radius: 10px 10px 0 0;}
+.stMain [role="tab"][aria-selected="true"] p {color: var(--mm-brand) !important; font-weight: 700;}
+.stMain [data-baseweb="tab-highlight"] {background: var(--mm-brand) !important;}
+.stat, .card, .tr-kpi {border-radius: var(--mm-radius) !important; box-shadow: var(--mm-shadow) !important;}
+.empty {display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; background: white;
+        border: 1px dashed #c7d2fe; border-radius: var(--mm-radius); padding: 28px 16px; color: var(--mm-muted); margin: 8px 0 16px 0;}
+.empty b {color: var(--mm-ink); font-size: 1.05rem;}
+/* sidebar menu: line icons */
+.st-key-view_radio [role="radiogroup"] label p::before {content: ""; display: inline-block; width: 18px; height: 18px;
+       margin-right: 10px; vertical-align: -3px; background-color: currentColor; -webkit-mask-size: contain; mask-size: contain;
+       -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;}
+.st-key-view_radio [role="radiogroup"] > div:nth-child(1) label p::before {-webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%203h6a4%204%200%200%201%204%204v14a3%203%200%200%200-3-3H2z%22/%3E%3Cpath%20d%3D%22M22%203h-6a4%204%200%200%200-4%204v14a3%203%200%200%201%203-3h7z%22/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%203h6a4%204%200%200%201%204%204v14a3%203%200%200%200-3-3H2z%22/%3E%3Cpath%20d%3D%22M22%203h-6a4%204%200%200%200-4%204v14a3%203%200%200%201%203-3h7z%22/%3E%3C/svg%3E");}
+.st-key-view_radio [role="radiogroup"] > div:nth-child(2) label p::before {-webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%226%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222%22/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%226%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222%22/%3E%3C/svg%3E");}
+.st-key-view_radio [role="radiogroup"] > div:nth-child(3) label p::before {-webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2222%207%2013.5%2015.5%208.5%2010.5%202%2017%22/%3E%3Cpolyline%20points%3D%2216%207%2022%207%2022%2013%22/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2222%207%2013.5%2015.5%208.5%2010.5%202%2017%22/%3E%3Cpolyline%20points%3D%2216%207%2022%207%2022%2013%22/%3E%3C/svg%3E");}
+.st-key-view_radio [role="radiogroup"] > div:nth-child(4) label p::before {-webkit-mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2%22/%3E%3Ccircle%20cx%3D%229%22%20cy%3D%227%22%20r%3D%224%22/%3E%3Cpath%20d%3D%22M22%2021v-2a4%204%200%200%200-3-3.87%22/%3E%3Cpath%20d%3D%22M16%203.13a4%204%200%200%201%200%207.75%22/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2%22/%3E%3Ccircle%20cx%3D%229%22%20cy%3D%227%22%20r%3D%224%22/%3E%3Cpath%20d%3D%22M22%2021v-2a4%204%200%200%200-3-3.87%22/%3E%3Cpath%20d%3D%22M16%203.13a4%204%200%200%201%200%207.75%22/%3E%3C/svg%3E");}
+/* phone */
+@media (max-width: 640px) {
+  .block-container {padding-left: 1rem !important; padding-right: 1rem !important; padding-top: 3rem !important;}
+  .hero {padding: 20px !important;} .hero h1 {font-size: 1.4rem !important;} .hero p {font-size: .9rem !important;}
+  .hero .hico {width: 38px; height: 38px; flex-basis: 38px;}
+}
+</style>"""
 
 
 def page_theme(section):
@@ -2177,6 +2226,7 @@ def page_theme(section):
 [data-testid="stHeader"] {{background: transparent;}}
 .block-container {{max-width: {1280 if section == "teacher" else 1080}px; padding-left: 2rem; padding-right: 2rem;}}
 </style>""", unsafe_allow_html=True)
+    st.markdown(DESIGN_CSS, unsafe_allow_html=True)
 
 
 def stats_html(items):
@@ -2286,13 +2336,13 @@ def render_progress(name):
         if len(pcts) >= 2:
             d = pcts[-1] - pcts[-2]
             st.info(t("trend_up", d=d) if d >= 5 else t("trend_down", d=-d) if d <= -5 else t("trend_same"))
-        st.subheader("📊 " + t("p_chart"))
+        st.subheader(t("p_chart"))
         st.markdown(session_bars_html(scores), unsafe_allow_html=True)
 
     if not rows:
         st.success(t("p_no_mistakes"))
         return
-    st.subheader("🧩 " + t("p_mistakes"))
+    st.subheader(t("p_mistakes"))
 
     # Summarise each misconception from its memories
     summary = {}
@@ -2315,7 +2365,7 @@ def render_progress(name):
         (t("r_total"), sum(s["times"] for s in summary.values()), "#6366f1"),
     ]), unsafe_allow_html=True)
 
-    st.subheader("🏅 " + t("badges"))
+    st.subheader(t("badges"))
     if done_codes:
         st.markdown("".join(f'<span class="medal">{badge_text(c)}</span>' for c in done_codes),
                     unsafe_allow_html=True)
@@ -2323,7 +2373,7 @@ def render_progress(name):
         st.caption(t("no_badges"))
 
     # Mistake journey cards
-    st.subheader("🧭 " + t("journey"))
+    st.subheader(t("journey"))
     cards = []
     for code, s in summary.items():
         is_open = s["open"]
@@ -2340,7 +2390,7 @@ def render_progress(name):
     st.markdown(f'<div class="jgrid">{"".join(cards)}</div>', unsafe_allow_html=True)
 
     # Memory timeline: one card per saved note, newest first
-    st.subheader("🕒 " + t("timeline"))
+    st.subheader(t("timeline"))
     groups = {}
     for r in rows:
         g = groups.setdefault(r["sid"], {"ts": r["ts"], "code": r["code"], "texts": [], "st": []})
@@ -2492,7 +2542,7 @@ with st.sidebar:
     # Practice by Class (Board -> Class -> Chapter) is the main page; the 4-level Mistake Coach comes next
     views = {t("classwise"): "classwise", t("student"): "student", t("progress"): "progress", t("teacher"): "teacher"}
     icons = {"student": "🎯  ", "classwise": "📚  ", "progress": "📈  ", "teacher": "👩‍🏫  "}
-    view_label = st.radio(t("view"), list(views), format_func=lambda v: icons[views[v]] + v,
+    view_label = st.radio(t("view"), list(views),
                           key="view_radio", label_visibility="collapsed")
     view = views[view_label]
 
@@ -2588,68 +2638,81 @@ if view == "teacher":
         st.session_state.teacher = {"rows": rows, "ai": ai, "cp_rows": cp_rows, "removed": removed_list(records)}
 
     data = st.session_state.get("teacher")
+    if not data:
+        st.markdown(f'<div class="empty">{class_practice.icon("users", 34, "#4f46e5", 1.6)}<b>{t("t_empty_title")}</b>'
+                    f'<span>{t("t_empty_hint")}</span></div>', unsafe_allow_html=True)
     if data:
         rows = data["rows"]
-        show_cp_report(data.get("cp_rows", []))
-        st.subheader("🎯 " + t("student"))
-        if not rows:
-            st.info(t("t_empty"))
-            st.stop()
+        n_cp = len({r["name"].lower() for r in data.get("cp_rows", [])})
+        tab_cp, tab_mc, tab_manage = st.tabs([f'{t("classwise")} ({n_cp})', f'{t("student")} ({len(rows)})',
+                                              f'{t("t_manage")} ({len(data.get("removed", []))})'])
+        with tab_cp:
+            show_cp_report(data.get("cp_rows", []))
+        with tab_mc:
+            if not rows:
+                st.info(t("t_empty"))
+            else:
 
-        per_code = {c: sum(r["cells"][c]["n"] for r in rows) for c in MISCONCEPTIONS}
-        common = max(per_code, key=per_code.get)
-        st.markdown(stats_html([
-            (t("t_students"), len(rows), "#ea580c"),
-            (t("t_logged"), sum(r["open"] for r in rows), "#ef4444"),
-            (t("t_mastered"), sum(r["done"] for r in rows), "#10b981"),
-            (t("t_common"), short(common) if per_code[common] else "-", "#db2777"),
-        ]), unsafe_allow_html=True)
+                per_code = {c: sum(r["cells"][c]["n"] for r in rows) for c in MISCONCEPTIONS}
+                common = max(per_code, key=per_code.get)
+                st.markdown(stats_html([
+                    (t("t_students"), len(rows), "#4f46e5"),
+                    (t("t_logged"), sum(r["open"] for r in rows), "#ef4444"),
+                    (t("t_mastered"), sum(r["done"] for r in rows), "#10b981"),
+                    (t("t_common"), short(common) if per_code[common] else "-", "#f59e0b"),
+                ]), unsafe_allow_html=True)
 
-        attention = [r for r in rows if r["open"] >= 2]
-        st.subheader("⚠️ " + t("t_attention"))
-        if attention:
-            st.markdown("".join(f'<span class="chip-warn">{html.escape(r["name"])} · {r["open"]} '
-                                f'{t("r_open").lower()}</span>' for r in attention), unsafe_allow_html=True)
-        else:
-            st.caption(t("t_attention_none"))
+                attention = [r for r in rows if r["open"] >= 2]
+                st.subheader(t("t_attention"))
+                if attention:
+                    st.markdown("".join(f'<span class="chip-warn">{html.escape(r["name"])} · {r["open"]} '
+                                        f'{t("r_open").lower()}</span>' for r in attention), unsafe_allow_html=True)
+                else:
+                    st.caption(t("t_attention_none"))
 
-        st.subheader("📋 " + t("t_table"))
-        tabs = st.tabs(["📊 " + t("t_overview")] +
-                       [f"{lv['icon']} {t('level')} {n}" for n, lv in LEVELS.items()])
-        with tabs[0]:
-            st.markdown(report_overview_html(rows), unsafe_allow_html=True)
-        for n in LEVELS:
-            with tabs[n]:
-                st.caption(f"{LEVELS[n]['icon']} {LEVELS[n][lang()]} · {LEVELS[n]['desc_' + lang()]}")
-                st.markdown(report_level_html(rows, n), unsafe_allow_html=True)
-        st.markdown(f'<div class="legend">{t("t_legend")}</div>', unsafe_allow_html=True)
-        st.download_button("⬇️ " + t("t_download"), report_csv(rows),
-                           file_name=f"mistakemate_class_report_{date.today().isoformat()}.csv",
-                           mime="text/csv")
+                st.subheader(t("t_table"))
+                tabs = st.tabs(["📊 " + t("t_overview")] +
+                               [f"{lv['icon']} {t('level')} {n}" for n, lv in LEVELS.items()])
+                with tabs[0]:
+                    st.markdown(report_overview_html(rows), unsafe_allow_html=True)
+                for n in LEVELS:
+                    with tabs[n]:
+                        st.caption(f"{LEVELS[n]['icon']} {LEVELS[n][lang()]} · {LEVELS[n]['desc_' + lang()]}")
+                        st.markdown(report_level_html(rows, n), unsafe_allow_html=True)
+                st.markdown(f'<div class="legend">{t("t_legend")}</div>', unsafe_allow_html=True)
+                st.download_button("⬇️ " + t("t_download"), report_csv(rows),
+                                   file_name=f"mistakemate_class_report_{date.today().isoformat()}.csv",
+                                   mime="text/csv")
 
-        st.subheader("📊 " + t("count_open"))
-        counts = {c: sum(1 for r in rows if r["cells"][c]["status"] == "open") for c in used_codes(rows)}
-        top = max(counts.values(), default=0) or 1
-        bars = "".join(
-            f'<div class="brow"><div class="bname">{html.escape(mname(c))}</div>'
-            f'<div class="btrack"><div class="bfill" style="width:{n / top * 100:.0f}%"></div></div>'
-            f'<div class="bnum">{n}</div></div>'
-            for c, n in sorted(counts.items(), key=lambda kv: -kv[1]))
-        st.markdown(f'<div class="blist">{bars}</div>', unsafe_allow_html=True)
+                st.subheader(t("count_open"))
+                counts = {c: sum(1 for r in rows if r["cells"][c]["status"] == "open") for c in used_codes(rows)}
+                top = max(counts.values(), default=0) or 1
+                bars = "".join(
+                    f'<div class="brow"><div class="bname">{html.escape(mname(c))}</div>'
+                    f'<div class="btrack"><div class="bfill" style="width:{n / top * 100:.0f}%"></div></div>'
+                    f'<div class="bnum">{n}</div></div>'
+                    for c, n in sorted(counts.items(), key=lambda kv: -kv[1]))
+                st.markdown(f'<div class="blist">{bars}</div>', unsafe_allow_html=True)
 
-        with st.expander("🤖 " + t("t_ai")):
-            st.write(data["ai"])
+                with st.expander("🤖 " + t("t_ai")):
+                    st.write(data["ai"])
 
-        st.subheader("🔎 " + t("t_open_report"))
-        pick = st.selectbox(t("t_pick"), [r["name"] for r in rows], index=None,
-                            placeholder=t("t_pick"))
-        if pick:
-            with st.container(border=True):
-                render_progress(pick)
+                st.subheader(t("t_open_report"))
+                pick = st.selectbox(t("t_pick"), [r["name"] for r in rows], index=None,
+                                    placeholder=t("t_pick"))
+                if pick:
+                    with st.container(border=True):
+                        render_progress(pick)
 
-        st.subheader("🗑️ " + t("t_remove"))
-        with st.container(border=True):
-            removal_box([r["name"] for r in rows], "mc_")
+        with tab_manage:
+            names = sorted({r["name"] for r in rows} | {r["name"] for r in data.get("cp_rows", [])}, key=str.lower)
+            st.subheader(t("t_remove"))
+            if names:
+                with st.container(border=True):
+                    removal_box(names, "all_")
+            else:
+                st.caption(t("t_empty"))
+            show_removed(data.get("removed", []))
     show_toasts()
     st.stop()
 
@@ -2740,7 +2803,7 @@ for n, lv in LEVELS.items():
 
 # Session plan, built from memory
 with st.container(border=True):
-    st.subheader("📋 " + t("plan_for", name=st.session_state.student))
+    st.subheader(t("plan_for", name=st.session_state.student))
     if st.session_state.open:
         recalled = st.session_state.get("recalled", [])
         st.write(t("struggled") if any(c in recalled for c in st.session_state.open) else t("to_work"))

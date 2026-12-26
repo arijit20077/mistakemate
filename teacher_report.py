@@ -17,16 +17,17 @@ from xml.sax.saxutils import escape
 import streamlit as st
 
 from question_bank import BOARDS
+from class_practice import icon
 
 S = {
     "en": {
         "title": "Practice by Class · Class-wise report",
         "sub": "Every student who practised by board, class and chapter - scores, weak chapters and wrong answers.",
-        "download": "⬇️ Excel report", "empty": "No Practice by Class sets yet. Students must type their name and keep memory ON.",
+        "download": "Download Excel report", "empty": "No Practice by Class sets yet. Students must type their name and keep memory ON.",
         "k_students": "Students", "k_sets": "Sets completed", "k_answered": "Questions answered", "k_acc": "Average accuracy",
         "k_weak": "Needs most help", "f_board": "Board", "f_class": "Class", "f_search": "Search student", "all": "All",
-        "tab_class": "🏫 Class-wise students", "tab_chapter": "📖 Chapter performance", "tab_wrong": "❌ Wrong answers",
-        "tab_top": "🏆 Top performers", "student": "Student", "chapters": "Chapters", "sets": "Sets", "score": "Correct",
+        "tab_class": "Class-wise students", "tab_chapter": "Chapter performance", "tab_wrong": "Wrong answers",
+        "tab_top": "Top performers", "student": "Student", "chapters": "Chapters", "sets": "Sets", "score": "Correct",
         "acc": "Accuracy", "weak": "Weakest chapter", "last": "Last active", "status": "Status", "class": "Class",
         "students": "students", "student_1": "student", "avg": "avg", "no_weak": "None 🎉", "chapter": "Chapter", "wrong": "Wrong answers", "board": "Board",
         "s_great": "Excellent", "s_ok": "On track", "s_help": "Needs help", "s_new": "Started",
@@ -38,11 +39,11 @@ S = {
     "bn": {
         "title": "শ্রেণি অনুযায়ী অনুশীলন · শ্রেণিভিত্তিক রিপোর্ট",
         "sub": "বোর্ড, শ্রেণি ও অধ্যায় ধরে যারা অনুশীলন করেছে - স্কোর, দুর্বল অধ্যায় আর ভুল উত্তর।",
-        "download": "⬇️ এক্সেল রিপোর্ট", "empty": "এখনও কোনো সেট নেই। ছাত্রছাত্রীদের নাম লিখতে হবে এবং মেমরি চালু রাখতে হবে।",
+        "download": "এক্সেল রিপোর্ট ডাউনলোড", "empty": "এখনও কোনো সেট নেই। ছাত্রছাত্রীদের নাম লিখতে হবে এবং মেমরি চালু রাখতে হবে।",
         "k_students": "ছাত্রছাত্রী", "k_sets": "সম্পূর্ণ সেট", "k_answered": "উত্তর দেওয়া প্রশ্ন", "k_acc": "গড় নির্ভুলতা",
         "k_weak": "সবচেয়ে বেশি সাহায্য দরকার", "f_board": "বোর্ড", "f_class": "শ্রেণি", "f_search": "ছাত্র/ছাত্রী খোঁজো", "all": "সব",
-        "tab_class": "🏫 শ্রেণিভিত্তিক তালিকা", "tab_chapter": "📖 অধ্যায়ভিত্তিক ফল", "tab_wrong": "❌ ভুল উত্তর",
-        "tab_top": "🏆 সেরা ছাত্রছাত্রী", "student": "ছাত্র/ছাত্রী", "chapters": "অধ্যায়", "sets": "সেট", "score": "ঠিক",
+        "tab_class": "শ্রেণিভিত্তিক তালিকা", "tab_chapter": "অধ্যায়ভিত্তিক ফল", "tab_wrong": "ভুল উত্তর",
+        "tab_top": "সেরা ছাত্রছাত্রী", "student": "ছাত্র/ছাত্রী", "chapters": "অধ্যায়", "sets": "সেট", "score": "ঠিক",
         "acc": "নির্ভুলতা", "weak": "দুর্বল অধ্যায়", "last": "শেষ অনুশীলন", "status": "অবস্থা", "class": "শ্রেণি",
         "students": "জন", "student_1": "জন", "avg": "গড়", "no_weak": "নেই 🎉", "chapter": "অধ্যায়", "wrong": "ভুল উত্তর", "board": "বোর্ড",
         "s_great": "অসাধারণ", "s_ok": "ঠিক পথে", "s_help": "সাহায্য দরকার", "s_new": "শুরু করেছে",
@@ -54,11 +55,12 @@ S = {
 }
 
 CSS = """<style>
-.tr-hero {background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 50%, #0ea5e9 100%); color: white; border-radius: 20px;
-          padding: 20px 24px; margin: 8px 0 14px 0; box-shadow: 0 10px 28px rgba(30, 27, 75, .25); position: relative; overflow: hidden;}
-.tr-hero:after {content: "📊"; position: absolute; right: 18px; top: 6px; font-size: 4.2rem; opacity: .18;}
-.tr-hero h3 {color: white !important; margin: 0; font-size: 1.35rem; font-weight: 800; padding: 0;}
-.tr-hero p {margin: 4px 0 0 0; opacity: .9; font-size: .92rem;}
+.tr-hero {background: white; color: #101828; border-radius: 16px; border: 1px solid #e6e8f2; border-left: 5px solid #4f46e5;
+          padding: 16px 20px; margin: 8px 0 14px 0; box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 12px rgba(16,24,40,.05);
+          position: relative; overflow: hidden;}
+.tr-hero:after {content: ""; position: absolute; right: 18px; top: 6px; font-size: 4.2rem; opacity: .18;}
+.tr-hero h3 {color: #101828 !important; margin: 0; font-size: 1.35rem; font-weight: 800; padding: 0;}
+.tr-hero p {margin: 4px 0 0 0; color: #475467; font-size: .92rem;}
 .tr-kpis {display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 4px 0 14px 0;}
 .tr-kpi {background: white; border-radius: 16px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(30, 27, 75, .07);
          border-left: 5px solid var(--c); font-family: 'Poppins', sans-serif;}
@@ -101,12 +103,12 @@ BOARD_BY_NAME = {b["en"]: k for k, b in BOARDS.items()}
 
 def board_label(name):
     k = BOARD_BY_NAME.get(name)
-    return f'{BOARDS[k]["icon"]} {BOARDS[k][st.session_state.get("lang", "en")]}' if k else name
+    return BOARDS[k][st.session_state.get("lang", "en")] if k else name
 
 
 def board_colour(name):
     k = BOARD_BY_NAME.get(name)
-    return BOARDS[k]["colour"] if k else "#6366f1"
+    return "#4f46e5"   # one brand colour for every board (colour is kept for meaning: good / okay / needs help)
 
 
 def acc_colour(p):
@@ -338,7 +340,7 @@ def render(cp_rows, lang="en", fmt_time=str):
     # one name per board, even if an older note saved the short key ("wb" -> "West Bengal Board")
     cp_rows = [dict(r, board=BOARDS[r["board"]]["en"]) if r["board"] in BOARDS else r for r in cp_rows]
     c_head, c_dl = st.columns([3, 1], vertical_alignment="center")
-    c_head.markdown(f'<div class="tr-hero"><h3>📚 {_s("title")}</h3><p>{_s("sub")}</p></div>', unsafe_allow_html=True)
+    c_head.markdown(f'<div class="tr-hero"><h3>{_s("title")}</h3><p>{_s("sub")}</p></div>', unsafe_allow_html=True)
     if not cp_rows:
         st.info(_s("empty"))
         return
@@ -366,11 +368,11 @@ def render(cp_rows, lang="en", fmt_time=str):
     avg = round(100 * right / answered) if answered else None
     weak = next((c for c in chaps if is_weak(c)), None)
     st.markdown(kpis([
-        ("👩‍🎓", _s("k_students"), len({s["name"].lower() for s in studs}), "#6366f1"),
-        ("✅", _s("k_sets"), sum(r["sets"] for r in rows), "#0ea5e9"),
-        ("📝", _s("k_answered"), answered, "#8b5cf6"),
-        ("🎯", _s("k_acc"), f"{avg}%" if avg is not None else "-", acc_colour(avg)),
-        ("⚠️", _s("k_weak"), weak["topic"] if weak else _s("no_weak"), "#ef4444" if weak else "#10b981"),
+        (icon("users", 22, "#4f46e5"), _s("k_students"), len({s["name"].lower() for s in studs}), "#4f46e5"),
+        (icon("check", 22, "#4f46e5"), _s("k_sets"), sum(r["sets"] for r in rows), "#4f46e5"),
+        (icon("file", 22, "#4f46e5"), _s("k_answered"), answered, "#4f46e5"),
+        (icon("target", 22, acc_colour(avg)), _s("k_acc"), f"{avg}%" if avg is not None else "-", acc_colour(avg)),
+        (icon("alert", 22, "#ef4444" if weak else "#10b981"), _s("k_weak"), weak["topic"] if weak else _s("no_weak"), "#ef4444" if weak else "#10b981"),
     ]), unsafe_allow_html=True)
 
     t1, t2, t3, t4 = st.tabs([_s("tab_class"), _s("tab_chapter"), _s("tab_top"), _s("tab_wrong")])
@@ -414,7 +416,7 @@ def render(cp_rows, lang="en", fmt_time=str):
             if not qs:
                 continue
             any_wrong = True
-            with st.expander(f"❌ {s['name']} · {board_label(s['board'])} · {_s('class')} {s['cls']} ({len(qs)})"):
+            with st.expander(f"{s['name']} · {board_label(s['board'])} · {_s('class')} {s['cls']} ({len(qs)})"):
                 st.markdown("".join(f'<div class="tr-wq"><small>📖 {html.escape(tp)}</small><br>{html.escape(w)}</div>'
                                     for tp, w in qs[:20]), unsafe_allow_html=True)
         if not any_wrong:
