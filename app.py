@@ -25,7 +25,7 @@ import os
 import random
 import uuid
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
 from math import lcm
 
@@ -444,6 +444,8 @@ T = {
         "r_acc": "Accuracy", "right_wrong": "{r} right · {w} wrong",
         "t_remove": "Remove a student", "t_remove_pick": "Choose the student to remove",
         "t_remove_confirm": "I understand this permanently deletes {name}'s memory and report.",
+        "t_remove_what": "This deletes ALL of {name}'s saved work: Practice by Class scores and wrong answers, "
+                         "Mistake Coach mistakes and badges, and their Geniffy memory. {name} disappears from both reports.",
         "t_remove_btn": "🗑️ Remove student", "t_removed": "🗑️ {name} was removed from the class report.",
         "t_remove_help": "Use this for test students or students who have left. It cannot be undone.",
         "tl_open": "Still practising", "tl_done": "Mastered", "tl_hist": "Replaced by correct()",
@@ -576,6 +578,8 @@ T = {
         "r_acc": "সঠিকতা", "right_wrong": "{r}টি ঠিক · {w}টি ভুল",
         "t_remove": "ছাত্র/ছাত্রী মুছে ফেলো", "t_remove_pick": "কাকে মুছবে বেছে নাও",
         "t_remove_confirm": "আমি বুঝেছি: এতে {name}-এর মেমরি আর রিপোর্ট চিরতরে মুছে যাবে।",
+        "t_remove_what": "এতে {name}-এর সব কাজ মুছে যাবে: শ্রেণি অনুযায়ী অনুশীলনের স্কোর ও ভুল উত্তর, ভুল-সংশোধন কোচের ভুল ও ব্যাজ, "
+                         "আর Geniffy মেমরি। {name} দুটো রিপোর্ট থেকেই সরে যাবে।",
         "t_remove_btn": "🗑️ মুছে ফেলো", "t_removed": "🗑️ {name}-কে ক্লাস রিপোর্ট থেকে মুছে ফেলা হয়েছে।",
         "t_remove_help": "টেস্ট বা চলে যাওয়া ছাত্রছাত্রীদের জন্য। এটা আর ফেরানো যাবে না।",
         "tl_open": "অনুশীলন চলছে", "tl_done": "আয়ত্ত", "tl_hist": "correct() দিয়ে বদলানো",
@@ -674,7 +678,8 @@ def forget_student(name, batch_ids):
     if not erased:   # fall back to deleting the student's memories one by one
         mem = client.space(space)
         for query in ("maths misconception mistake student answered", "practice session score",
-                      "level progress completed level", "mastered"):
+                      "level progress completed level", "mastered",
+                      "class practice mistake board class chapter", "class practice set score chapter"):
             for m in mem.search(query, limit=SEARCH_LIMIT):
                 try:
                     mem.memories.delete(m.id)
@@ -747,12 +752,15 @@ def retire_misconception(mem, code, student):
                        f"fractions misconception: {name_en}.", code, student=student, event="mastered")
     return corrected
 
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
 def nice_time(ts):
-    """'2026-12-14T14:28:23+00:00' -> '14 Dec 2026, 07:58 PM' in the computer's local time."""
+    """'2026-12-14T14:28:23+00:00' -> '14 Dec 2026, 07:58 PM' in India time (the cloud server runs on UTC)."""
     try:
         dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
         if dt.tzinfo:
-            dt = dt.astimezone()
+            dt = dt.astimezone(IST)
         return dt.strftime("%d %b %Y, %I:%M %p")
     except (ValueError, TypeError):
         return str(ts)[:10] or "-"
@@ -839,6 +847,8 @@ def batch_records(batch):
         source = getattr(m, "source", None)
         sid = getattr(source, "id", None) or getattr(m, "id", None)
         g = groups.setdefault(sid, {"mems": [], "ids": set()})
+        if getattr(m, "id", None) is not None and m.id in g["ids"]:
+            continue                              # the same memory found by two searches - keep it once
         g["mems"].append(m)
         if getattr(m, "id", None) is not None:
             g["ids"].add(m.id)
@@ -857,12 +867,19 @@ def batch_records(batch):
             re.search(r"\[(.+?)\] \[class-practice\] \[(mistake|score)\]", texts)
         if cp or event in ("cp_mistake", "cp_score"):
             blob = f"{title} {texts}"
-            where = re.search(r"set on ([^,'\]|]+?) Class (\d+), chapter '([^']+)'", texts) or \
-                re.search(r"Board ([^,'\]|]+?), Class (\d+), chapter '([^']+)'", texts)
+            where = None
+            for src in (texts, title):
+                where = re.search(r"set on ([^,'\]|]+?) Class (\d+), chapter '([^']+)'", src) or \
+                    re.search(r"Board ([^,'\]|]+?), Class (\d+), chapter '([^']+)'", src)
+                if where:
+                    break
+            board = where.group(1) if where else labels.get("board", "-")
+            if board in class_practice.BOARDS:          # a label holds the short key ("wb") - show the full name
+                board = class_practice.BOARDS[board]["en"]
             rec = {"student": (student or (cp.group(1) if cp else "")).strip(),
                    "event": "cp_" + (cp.group(2) if cp else event[3:]), "code": None, "ts": ts_of(m),
                    "ids": g["ids"], "sid": sid,
-                   "board": where.group(1) if where else labels.get("board", "-"),
+                   "board": board,
                    "cls": where.group(2) if where else labels.get("cls", "-"),
                    "topic": where.group(3) if where else labels.get("topic", "-")}
             if not rec["student"]:
@@ -873,8 +890,11 @@ def batch_records(batch):
                     continue
                 rec["right"], rec["wrong"] = sc
             else:
-                q = re.search(r"Question: (.+?) The student answered (.+?); the correct answer is (.+?)\.(?:\s|$)", texts)
-                rec["question"] = f"{q.group(1)} → answered {q.group(2)}, correct {q.group(3)}" if q else ""
+                q = re.search(r"Question: (.+?) The student answered (.+?); the correct answer is (.+?)\.(?:\s|$)", texts) or \
+                    re.search(r"Question: (.+?) The student answered (.+?); the correct answer is (.+?)\.(?:\s|$)", title)
+                # Geniffy may store a note in its own words - then show that text instead of dropping the mistake
+                plain = re.sub(r"\[[^\]]*\]\s*", "", texts or title).strip()
+                rec["question"] = f"{q.group(1)} → answered {q.group(2)}, correct {q.group(3)}" if q else plain[:220]
             records.append(rec)
             continue
         tag = re.match(r"\[(.+?)\] \[(\w+)\] \[(mistake|mastered|level|started|score|removed)\]", title or texts)
@@ -1004,9 +1024,36 @@ def cp_report(records):
     return out
 
 
+def remove_student(name):
+    """Delete everything saved for one student (Practice by Class + Mistake Coach) and drop them from the report."""
+    data = st.session_state.teacher
+    ids = set()
+    for r in data.get("rows", []) + data.get("cp_rows", []):
+        if r["name"].lower() == name.lower():
+            ids |= set(r.get("ids", ()))
+    forget_student(name, ids)
+    data["rows"] = [r for r in data.get("rows", []) if r["name"].lower() != name.lower()]
+    data["cp_rows"] = [r for r in data.get("cp_rows", []) if r["name"].lower() != name.lower()]
+
+
 def show_cp_report(cp_rows):
     """Teacher view: the Practice by Class dashboard (teacher_report.py) - class-wise lists, chapters, Excel download."""
     teacher_report.render(cp_rows, lang(), nice_time)
+    names = sorted({r["name"] for r in cp_rows}, key=str.lower)
+    if not names:
+        return
+    with st.expander("🗑️ " + t("t_remove")):
+        st.caption(t("t_remove_help"))
+        gone = st.selectbox(t("t_remove_pick"), names, index=None, placeholder=t("t_remove_pick"), key="cp_remove_pick")
+        if gone:
+            st.warning(t("t_remove_what", name=gone))
+            sure = st.checkbox(t("t_remove_confirm", name=gone), key=f"cp_sure_{gone}")
+            if st.button(t("t_remove_btn"), type="primary", disabled=not sure, key="cp_remove_btn"):
+                with st.spinner("..."):
+                    remove_student(gone)
+                st.session_state.pop("cp_remove_pick", None)
+                toast(t("t_removed", name=gone))
+                st.rerun()
 
 
 def close(x, y, tol):
@@ -2541,11 +2588,10 @@ if view == "teacher":
                                 placeholder=t("t_remove_pick"), key="remove_pick")
             if gone:
                 sure = st.checkbox(t("t_remove_confirm", name=gone), key=f"sure_{gone}")
+                st.warning(t("t_remove_what", name=gone))
                 if st.button(t("t_remove_btn"), type="primary", disabled=not sure):
-                    row = next(r for r in rows if r["name"] == gone)
                     with st.spinner("..."):
-                        forget_student(gone, row["ids"])
-                    st.session_state.teacher["rows"] = [r for r in rows if r["name"] != gone]
+                        remove_student(gone)
                     st.session_state.pop("remove_pick", None)
                     toast(t("t_removed", name=gone))
                     st.rerun()

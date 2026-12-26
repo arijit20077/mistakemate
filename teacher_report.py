@@ -11,7 +11,7 @@ so no extra package is needed (requirements.txt stays the same).
 import html
 import io
 import zipfile
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from xml.sax.saxutils import escape
 
 import streamlit as st
@@ -28,7 +28,7 @@ S = {
         "tab_class": "🏫 Class-wise students", "tab_chapter": "📖 Chapter performance", "tab_wrong": "❌ Wrong answers",
         "tab_top": "🏆 Top performers", "student": "Student", "chapters": "Chapters", "sets": "Sets", "score": "Correct",
         "acc": "Accuracy", "weak": "Weakest chapter", "last": "Last active", "status": "Status", "class": "Class",
-        "students": "students", "avg": "avg", "chapter": "Chapter", "wrong": "Wrong answers", "board": "Board",
+        "students": "students", "student_1": "student", "avg": "avg", "no_weak": "None 🎉", "chapter": "Chapter", "wrong": "Wrong answers", "board": "Board",
         "s_great": "Excellent", "s_ok": "On track", "s_help": "Needs help", "s_new": "Started",
         "no_rows": "No students match these filters.", "no_wrong": "No wrong answers saved for these students. 🎉",
         "x_summary": "Summary", "x_students": "Class-wise students", "x_chapters": "Chapters", "x_wrong": "Wrong answers",
@@ -44,7 +44,7 @@ S = {
         "tab_class": "🏫 শ্রেণিভিত্তিক তালিকা", "tab_chapter": "📖 অধ্যায়ভিত্তিক ফল", "tab_wrong": "❌ ভুল উত্তর",
         "tab_top": "🏆 সেরা ছাত্রছাত্রী", "student": "ছাত্র/ছাত্রী", "chapters": "অধ্যায়", "sets": "সেট", "score": "ঠিক",
         "acc": "নির্ভুলতা", "weak": "দুর্বল অধ্যায়", "last": "শেষ অনুশীলন", "status": "অবস্থা", "class": "শ্রেণি",
-        "students": "জন", "avg": "গড়", "chapter": "অধ্যায়", "wrong": "ভুল উত্তর", "board": "বোর্ড",
+        "students": "জন", "student_1": "জন", "avg": "গড়", "no_weak": "নেই 🎉", "chapter": "অধ্যায়", "wrong": "ভুল উত্তর", "board": "বোর্ড",
         "s_great": "অসাধারণ", "s_ok": "ঠিক পথে", "s_help": "সাহায্য দরকার", "s_new": "শুরু করেছে",
         "no_rows": "এই ফিল্টারে কেউ নেই।", "no_wrong": "এদের কোনো ভুল উত্তর নেই। 🎉",
         "x_summary": "সারাংশ", "x_students": "শ্রেণিভিত্তিক তালিকা", "x_chapters": "অধ্যায়", "x_wrong": "ভুল উত্তর",
@@ -119,6 +119,18 @@ def status_of(p):
     return ("great", _s("s_great")) if p >= 80 else ("ok", _s("s_ok")) if p >= 50 else ("help", _s("s_help"))
 
 
+WEAK_BELOW = 60   # a chapter counts as "weak" only when accuracy there is below this (%)
+
+
+def wrong_count(r):
+    """Wrong answers in a chapter row: from the set scores (10 asked, 8 right -> 2), or the saved mistakes if more."""
+    return max(len(r["wrong_qs"]), r["answered"] - r["right"])
+
+
+def is_weak(c):
+    return c["acc"] is not None and c["acc"] < WEAK_BELOW
+
+
 def initials(name):
     return "".join(w[0] for w in name.split()[:2]).upper() or "?"
 
@@ -134,13 +146,13 @@ def students_by_class(cp_rows):
         s["sets"] += r["sets"]
         s["right"] += r["right"]
         s["answered"] += r["answered"]
-        s["wrong"] += len(r["wrong_qs"])
+        s["wrong"] += wrong_count(r)
         s["last"] = max(s["last"], r["last"])
     for s in out.values():
         s["acc"] = round(100 * s["right"] / s["answered"]) if s["answered"] else None
-        scored = [c for c in s["chapters"] if c["acc"] is not None]
-        weakest = min(scored, key=lambda c: c["acc"]) if scored else max(s["chapters"], key=lambda c: len(c["wrong_qs"]))
-        s["weak"] = weakest["topic"]
+        # weakest chapter = the lowest score, and only if the student really struggled there (below WEAK_BELOW %)
+        weak = [c for c in s["chapters"] if is_weak(c)]
+        s["weak"] = min(weak, key=lambda c: (c["acc"], -wrong_count(c)))["topic"] if weak else _s("no_weak")
     return sorted(out.values(), key=lambda s: (s["board"], int(s["cls"]) if s["cls"].isdigit() else 0,
                                                -(s["acc"] if s["acc"] is not None else -1), s["name"].lower()))
 
@@ -155,7 +167,7 @@ def chapters_summary(cp_rows):
         c["sets"] += r["sets"]
         c["right"] += r["right"]
         c["answered"] += r["answered"]
-        c["wrong"] += len(r["wrong_qs"])
+        c["wrong"] += wrong_count(r)
     for c in out.values():
         c["acc"] = round(100 * c["right"] / c["answered"]) if c["answered"] else None
         c["n"] = len(c["students"])
@@ -281,7 +293,7 @@ def build_xlsx(sheets):
 def excel_report(cp_rows, fmt_time):
     pct = lambda p: ("pct", round(p / 100, 4)) if p is not None else "-"
     studs, chaps = students_by_class(cp_rows), chapters_summary(cp_rows)
-    made = datetime.now().strftime("%d %b %Y, %I:%M %p")
+    made = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%d %b %Y, %I:%M %p")
     # Summary: one line per board + class
     groups = {}
     for s in studs:
@@ -323,6 +335,8 @@ def excel_report(cp_rows, fmt_time):
 def render(cp_rows, lang="en", fmt_time=str):
     st.session_state.lang = lang
     st.markdown(CSS, unsafe_allow_html=True)
+    # one name per board, even if an older note saved the short key ("wb" -> "West Bengal Board")
+    cp_rows = [dict(r, board=BOARDS[r["board"]]["en"]) if r["board"] in BOARDS else r for r in cp_rows]
     c_head, c_dl = st.columns([3, 1], vertical_alignment="center")
     c_head.markdown(f'<div class="tr-hero"><h3>📚 {_s("title")}</h3><p>{_s("sub")}</p></div>', unsafe_allow_html=True)
     if not cp_rows:
@@ -350,13 +364,13 @@ def render(cp_rows, lang="en", fmt_time=str):
     studs, chaps = students_by_class(rows), chapters_summary(rows)
     right, answered = sum(r["right"] for r in rows), sum(r["answered"] for r in rows)
     avg = round(100 * right / answered) if answered else None
-    weak = next((c for c in chaps if c["acc"] is not None), chaps[0])
+    weak = next((c for c in chaps if is_weak(c)), None)
     st.markdown(kpis([
         ("👩‍🎓", _s("k_students"), len({s["name"].lower() for s in studs}), "#6366f1"),
         ("✅", _s("k_sets"), sum(r["sets"] for r in rows), "#0ea5e9"),
         ("📝", _s("k_answered"), answered, "#8b5cf6"),
         ("🎯", _s("k_acc"), f"{avg}%" if avg is not None else "-", acc_colour(avg)),
-        ("⚠️", _s("k_weak"), weak["topic"], "#ef4444"),
+        ("⚠️", _s("k_weak"), weak["topic"] if weak else _s("no_weak"), "#ef4444" if weak else "#10b981"),
     ]), unsafe_allow_html=True)
 
     t1, t2, t3, t4 = st.tabs([_s("tab_class"), _s("tab_chapter"), _s("tab_top"), _s("tab_wrong")])
@@ -368,7 +382,7 @@ def render(cp_rows, lang="en", fmt_time=str):
             g_right, g_ans = sum(m["right"] for m in members), sum(m["answered"] for m in members)
             g_avg = round(100 * g_right / g_ans) if g_ans else None
             st.markdown(f'<div class="tr-group" style="--c:{board_colour(b)}"><span class="badge">{board_label(b)} · '
-                        f'{_s("class")} {html.escape(c)}</span><span class="meta">{len(members)} {_s("students")} · '
+                        f'{_s("class")} {html.escape(c)}</span><span class="meta">{len(members)} {_s("student_1") if len(members) == 1 else _s("students")} · '
                         f'{_s("avg")} {f"{g_avg}%" if g_avg is not None else "-"}</span></div>', unsafe_allow_html=True)
             body = []
             for m in members:
